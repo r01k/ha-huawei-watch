@@ -1,0 +1,17 @@
+{
+  "domain": "huawei_watch",
+  "name": "Huawei Watch",
+  "codeowners": [
+    "@r01k"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/r01k/ha-huawei-watch",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/r01k/ha-huawei-watch/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

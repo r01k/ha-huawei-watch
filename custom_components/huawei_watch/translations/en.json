@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pair a watch",
+        "description": "Open HA Watch on your watch. It shows a 6-digit code while this dialog is open. Type it here.",
+        "data": {
+          "code": "Code"
+        },
+        "data_description": {
+          "code": "The 6 digits shown on the watch."
+        }
+      },
+      "which": {
+        "title": "Which watch?",
+        "description": "Is this a new watch, or one that is already in Home Assistant?",
+        "menu_options": {
+          "setup": "A new watch",
+          "again": "A watch that is already here (pair it again)"
+        }
+      },
+      "again": {
+        "title": "Pair again",
+        "description": "The watch keeps its tiles and user. It gets a new key, and the old key stops working at once.",
+        "data": {
+          "watch": "Watch"
+        }
+      },
+      "setup": {
+        "title": "Set up the watch",
+        "description": "{watch} asked to be paired. Choose who it acts as and which entities it shows.",
+        "data": {
+          "user_id": "User",
+          "tiles": "Tiles"
+        },
+        "data_description": {
+          "user_id": "The watch can do only what this user may do.",
+          "tiles": "Only these entities can be seen and controlled from the watch."
+        }
+      }
+    },
+    "error": {
+      "unknown_code": "No watch is waiting with this code. Check the code on the watch and try again."
+    },
+    "abort": {
+      "expired": "The watch stopped waiting. Open HA Watch on the watch and start again.",
+      "paired_again": "The watch is paired again with a new key."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Watch settings",
+        "data": {
+          "user_id": "User",
+          "tiles": "Tiles"
+        },
+        "data_description": {
+          "user_id": "The watch can do only what this user may do.",
+          "tiles": "Only these entities can be seen and controlled from the watch."
+        }
+      }
+    }
+  }
+}
