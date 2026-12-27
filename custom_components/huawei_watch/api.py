@@ -60,6 +60,16 @@ def _clean(value: object) -> str:
     return "".join(c for c in text if c.isprintable())[:TEXT_LIMIT]
 
 
+def _answer(
+    view: HomeAssistantView, body: dict[str, Any] | None, data: dict[str, Any], status: int
+) -> web.Response:
+    """The answer of a view. The watch's network doesn't hand over every HTTP status, so a watch
+    that sends `wrap` gets a refusal as 200 with the status as the first field of the body."""
+    if body and body.get("wrap") == 1 and status != HTTPStatus.OK:
+        return view.json({"status": int(status), **data})
+    return view.json(data, status)
+
+
 class PairView(HomeAssistantView):
     """The watch asks for a code and then waits for the key. No login: see the plan."""
 
@@ -77,19 +87,20 @@ class PairView(HomeAssistantView):
         if body is None:
             return self.json({"error": "malformed"}, HTTPStatus.BAD_REQUEST)
         if "token" in body:
-            return self._poll(body["token"])
+            return self._poll(body)
         try:
             made = self._desk.create(_clean(body.get("name")), _clean(body.get("model")))
         except DeskClosed:
-            return self.json({}, HTTPStatus.NOT_FOUND)
+            return _answer(self, body, {}, HTTPStatus.NOT_FOUND)
         except DeskFull:
-            return self.json({}, HTTPStatus.TOO_MANY_REQUESTS)
+            return _answer(self, body, {}, HTTPStatus.TOO_MANY_REQUESTS)
         return self.json({"token": made.token, "code": made.code})
 
-    def _poll(self, token: object) -> web.Response:
+    def _poll(self, body: dict[str, Any]) -> web.Response:
+        token = body["token"]
         found = self._desk.get(token) if isinstance(token, str) else None
         if found is None:
-            return self.json({}, HTTPStatus.NOT_FOUND)
+            return _answer(self, body, {}, HTTPStatus.NOT_FOUND)
         if found.approved:
             return self.json({"state": "paired", "key": found.key})
         return self.json({"state": "claimed" if found.typed else "waiting"})
@@ -120,9 +131,9 @@ class WatchView(HomeAssistantView):
         if found is not None:
             user = await hass.auth.async_get_user(found.data[CONF_USER_ID])
         if found is None or user is None or not user.is_active:
-            return self.json({}, HTTPStatus.GONE)
+            return _answer(self, body, {}, HTTPStatus.GONE)
         hass.data[DATA_DESK].drop_key(key)
         if found.state is not ConfigEntryState.LOADED:
-            return self.json({}, HTTPStatus.SERVICE_UNAVAILABLE)
+            return _answer(self, body, {}, HTTPStatus.SERVICE_UNAVAILABLE)
         status, answer = await found.runtime_data.handle(body)
-        return self.json(answer, status)
+        return _answer(self, body, answer, status)

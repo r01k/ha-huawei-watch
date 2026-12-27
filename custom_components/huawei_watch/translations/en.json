@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Pair a watch",
-        "description": "Open HA Watch on your watch. It shows a 6-digit code while this dialog is open. Type it here.",
+        "description": "Open HA Watch on your watch. It shows a 6-digit code while this dialog is open. Type it here. Keep HA Watch open on the watch until its tiles appear.",
         "data": {
           "code": "Code"
         },
@@ -28,7 +28,7 @@
       },
       "setup": {
         "title": "Set up the watch",
-        "description": "{watch} asked to be paired. Choose who it acts as and which entities it shows.",
+        "description": "{watch} asked to be paired. Choose who it acts as and which entities it shows. Keep HA Watch open on the watch until its tiles appear.",
         "data": {
           "user_id": "User",
           "tiles": "Tiles"

@@ -8,9 +8,13 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
 
+from .scripts import ScriptFields
+
 MAX_ROWS = 41
 # Bytes of tile text at which no more rows are added: the reply escapes every quote again.
 TEXT_BYTES = 5200
+# The details of one entity stay under 6 KB, with room for the wrapper of a call's answer.
+ENTITY_BYTES = 6000
 
 # Key: icon. A key is `domain`, `domain/device_class`, `domain:state` or
 # `domain/device_class:state`; the template tries them in that order, most exact first.
@@ -65,10 +69,12 @@ ROW = (
     "{% if s != 'closed' %}{% set r.tone = 'purple' %}{% endif %}"
     "{% if pos and not moving and cp is number %}{% set r.text = (cp | round | int) ~ ' %' %}"
     "{% else %}{% set r.text = state_translated(e) %}{% endif %}"
+    "{% set kind = 'cover' if dc in ['awning', 'blind', 'curtain', 'shade', 'shutter', 'window']"
+    " else 'door' %}"
     "{% if moving %}{% set r.act = 'stop' if (feat | bitwise_and(8)) > 0 else 'none' %}"
     "{% elif s == 'closed' %}"
-    "{% set r.act = 'cover' if (feat | bitwise_and(1)) > 0 else 'info' %}"
-    "{% else %}{% set r.act = 'cover' if (feat | bitwise_and(2)) > 0 else 'info' %}{% endif %}"
+    "{% set r.act = kind if (feat | bitwise_and(1)) > 0 else 'info' %}"
+    "{% else %}{% set r.act = kind if (feat | bitwise_and(2)) > 0 else 'info' %}{% endif %}"
     "{% if pos %}{% set r.detail = 'bar' %}"
     "{% elif (feat | bitwise_and(11)) > 0 %}{% set r.detail = 'cover' %}{% endif %}"
     "{% elif d == 'lock' %}{% set r.act = 'lock' %}{% set r.text = state_translated(e) %}"
@@ -78,7 +84,7 @@ ROW = (
     "{% set cur = state_attr(e, 'current_temperature') %}"
     "{% if cur is number %}{% set r.text = cur ~ (' ' if deg | length > 1 else '') ~ deg %}"
     "{% else %}{% set r.text = state_translated(e) %}{% endif %}"
-    "{% elif press %}{% set r.act = 'press' %}"
+    "{% elif press %}{% set r.act = 'run' if d == 'script' else 'press' %}"
     "{% set ran = state_attr(e, 'last_triggered') if d == 'script' else s %}"
     "{% set r.state = (as_timestamp(ran, 0) | int) | string %}"
     "{% elif d == 'timer' %}{% set r.act = 'timer' %}"
@@ -97,20 +103,25 @@ ROW = (
     "{% set r.text = state_translated(e) %}"
     "{% elif s | is_number %}{% set r.text = states(e, rounded=True, with_unit=True) %}"
     "{% else %}{% set r.text = state_translated(e) %}{% endif %}"
+    "{% if r.act == 'switch' and not r.text %}{% set r.text = state_translated(e) %}{% endif %}"
     "{% set key = [d ~ '/' ~ dc ~ ':' ~ s, d ~ '/' ~ dc, d ~ ':' ~ s, d] | select('in', icons)"
     " | first | default('') %}{% set icon = icons[key] if key else 'help-circle-outline' %}"
     "{% set name = (state_attr(e, 'friendly_name') or e)[:24] %}"
     "{% set row = [e, name, icon, r.tone, r.text[:18], r.act, r.detail, r.state, r.left] %}"
 )
-DEGREES = (
-    "{% set deg = states.sensor | selectattr('attributes.device_class', "
-    "'eq', 'temperature') | "
-    "map(attribute='attributes.unit_of_measurement') | first | "
-    "default('°') %}"
-)
-
 ENTITY_TAIL = (
     "{% set exists = states[e] is not none %}{% set bri = state_attr(e, 'brightness') %}"
+    "{% set lt = state_attr(e, 'last_triggered') %}"
+    "{% set dp = (state_attr(e, 'duration') | string).split(':') if d == 'timer' else [] %}"
+    "{% set extra = {} %}"
+    "{% if d == 'timer' and dp | length == 3 %}"
+    "{% set extra = {'dur': (dp[0] | int(0)) * 3600 + (dp[1] | int(0)) * 60 + (dp[2] | float(0)"
+    " | round | int)} %}"
+    "{% elif d == 'cover' %}{% set extra = {'door': 1 if kind == 'door' else 0} %}"
+    "{% elif d == 'script' %}"
+    "{% set extra = {'ago': ([(as_timestamp(utcnow()) - as_timestamp(lt, 0)) | round | int, 0]"
+    " | max)"
+    " if lt else none} %}{% endif %}"
     "{{ {'id': e, 'name': name, 'icon': icon, 'tone': r.tone, 'text': r.text[:18], 'act':"
     " r.act, 'detail': r.detail, 'state': r.state, 'left': r.left, 'raw': s, 'here': exists,"
     " 'bri': ((bri * 100 / 255) | round | int) if bri is number else none, 'pct':"
@@ -120,16 +131,16 @@ ENTITY_TAIL = (
     " state_attr(e, 'target_temp_step') or state_attr(e, 'percentage_step') or state_attr(e,"
     " 'step'), 'min': state_attr(e, 'min_temp') if d == 'climate' else state_attr(e, 'min'),"
     " 'max': state_attr(e, 'max_temp') if d == 'climate' else state_attr(e, 'max'), 'modes':"
-    " state_attr(e, 'hvac_modes'), 'hvac': state_attr(e, 'hvac_action'), 'unit': state_attr(e,"
-    " 'unit_of_measurement'), 'val': s, 'opts': state_attr(e, 'options'), 'age':"
+    " state_attr(e, 'hvac_modes'), 'hvac': state_attr(e, 'hvac_action'),"
+    " 'unit': deg if d == 'climate' else state_attr(e, 'unit_of_measurement'), 'val': s,"
+    " 'opts': state_attr(e, 'options'), 'age':"
     " ((as_timestamp(utcnow()) - as_timestamp(states[e].last_changed)) | round | int) if"
-    " exists else none } | to_json(ensure_ascii=False) }}"
+    " exists else none } | combine(extra) | to_json(ensure_ascii=False) }}"
 )
 
 # The ids come as given and keep their order. Ids without a state are left out.
 TILES = (
-    DEGREES
-    + "{% set icons = {" + ICONS + "} %}"
+    "{% set icons = {" + ICONS + "} %}"
     + "{% set ns = namespace(rows=[], size=0, full=false) %}"
     + "{% for e in ids %}"
     + "{% if states[e] is not none and not ns.full"
@@ -147,8 +158,7 @@ TILES = (
 )
 
 ENTITY = (
-    DEGREES
-    + "{% set icons = {" + ICONS + "} %}"
+    "{% set icons = {" + ICONS + "} %}"
     + "{% set e = id %}"
     + ROW
     + ENTITY_TAIL
@@ -159,14 +169,52 @@ class RowMaker:
     """Renders the tile and entity templates with Home Assistant's own template engine."""
 
     def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
         # Built once: compiling these texts for every question would be wasted work.
         self._tiles = Template(TILES, hass)
         self._entity = Template(ENTITY, hass)
+        self._scripts = ScriptFields(hass)
+
+    def _render(self, template: Template, variables: dict[str, Any]) -> dict[str, Any]:
+        # A climate's temperatures are in the unit of the system.
+        unit = self._hass.config.units.temperature_unit
+        return json.loads(template.async_render({**variables, "deg": unit}, parse_result=False))
 
     def tiles(self, ids: list[str]) -> dict[str, Any]:
         """The answer {s, n, t} for a list of entity ids."""
-        return json.loads(self._tiles.async_render({"ids": ids}, parse_result=False))
+        return self._render(self._tiles, {"ids": ids})
 
     def entity(self, entity_id: str) -> dict[str, Any]:
         """The details of one entity."""
-        return json.loads(self._entity.async_render({"id": entity_id}, parse_result=False))
+        answer = self._render(self._entity, {"id": entity_id})
+        if entity_id.startswith("script."):
+            # Fields are not in the state, so Python adds what the template can't.
+            answer["miss"] = self._scripts.missing(entity_id)
+        self._fit_options(answer)
+        return answer
+
+    @staticmethod
+    def _size(data: Any) -> int:
+        return len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
+
+    def _fit_options(self, answer: dict[str, Any]) -> None:
+        """Cut `opts` so the answer stays under ENTITY_BYTES, with the current option kept."""
+        options = answer.get("opts")
+        if not isinstance(options, list) or self._size(answer) <= ENTITY_BYTES:
+            return
+        current = answer.get("val")
+        room = ENTITY_BYTES - self._size({**answer, "opts": [], "more": 1})
+        if current in options:
+            room -= self._size(current) + 1
+        kept = []
+        for option in options:
+            cost = self._size(option) + 1
+            if cost > room:
+                break
+            kept.append(option)
+            room -= cost
+        if current in options and current not in kept:
+            # Later in the list than every kept option, so the order stays.
+            kept.append(current)
+        answer["opts"] = kept
+        answer["more"] = 1

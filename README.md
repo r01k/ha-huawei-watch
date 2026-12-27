@@ -5,6 +5,8 @@ sees and controls only the entities on that list.
 
 It needs the watch app "HA Watch", which is not published yet.
 
+This is beta software: versions carry `beta` in their name until the first stable one.
+
 ## Install
 
 You need Home Assistant 2026.11 or newer.
@@ -24,6 +26,17 @@ of Home Assistant and restart it.
 
 The code is shown only while the dialog is open. One entry is one watch. The key stays on the
 watch; Home Assistant keeps only its hash.
+
+## What the watch can do with a tile
+
+- Lights, fans, switches and the like show "Off" or "On" when they have no number.
+- A script is run with the defaults of its fields. A script with a required field that has no
+  default is refused: set it up in Home Assistant.
+- Garage doors, gates, doors and covers without a device class move only from their own screen on
+  the watch; awnings, blinds, curtains, shades, shutters and windows move on a tap.
+- Details carry a timer's duration, a script's last run, the temperature unit of a thermostat, and
+  the options of a select (cut to fit 6 KB, the current one always kept; the watch says "More in
+  Home Assistant").
 
 ## Change tiles
 

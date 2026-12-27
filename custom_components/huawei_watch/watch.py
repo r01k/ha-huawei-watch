@@ -13,10 +13,13 @@ from homeassistant.core import Context, HomeAssistant
 
 from .const import ACTIONS, CALL_DOMAIN, CONF_KEY_HASH, CONF_TILES, CONF_USER_ID
 from .rows import RowMaker
+from .scripts import ScriptFields
 
 _LOGGER = logging.getLogger(__name__)
 
 CALL_WAIT = 8.0
+# Some covers answer only when they have stopped moving: the watch must be able to say stop.
+COVER_WAIT = 1.0
 
 Answer = tuple[int, dict[str, Any]]
 
@@ -33,6 +36,7 @@ class Watch:
         self._hass = hass
         self._entry = entry
         self._rows = RowMaker(hass)
+        self._scripts = ScriptFields(hass)
 
     @property
     def tiles(self) -> list[str]:
@@ -78,18 +82,26 @@ class Watch:
         fields = ACTIONS.get(domain, {}).get(service)
         if fields is None or not set(data) <= set(fields):
             return 400, {"error": "not allowed"}
+        payload = {**data, "entity_id": entity_id}
+        if domain == "script":
+            # The watch can't fill fields: defaults go in, and a gap is refused before the run.
+            if self._scripts.missing(entity_id):
+                return 400, {"error": "missing value"}
+            defaults = self._scripts.defaults(entity_id)
+            if defaults:
+                payload["variables"] = defaults
         # The domain and the entity are set here, so the watch can reach nothing else.
         call = self._hass.services.async_call(
             CALL_DOMAIN.get(domain, domain),
             service,
-            {**data, "entity_id": entity_id},
+            payload,
             blocking=True,
             context=Context(user_id=self._entry.data[CONF_USER_ID]),
         )
         # A task of its own: neither the time limit nor a lost connection cancels it.
         task = self._hass.async_create_background_task(call, "huawei_watch call")
         task.add_done_callback(self._log_failure)
-        await asyncio.wait({task}, timeout=CALL_WAIT)
+        await asyncio.wait({task}, timeout=COVER_WAIT if domain == "cover" else CALL_WAIT)
         if not task.done():
             return 200, {"row": self._rows.entity(entity_id), "pending": 1}
         if task.cancelled() or task.exception() is not None:
