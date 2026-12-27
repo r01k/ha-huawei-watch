@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -106,8 +107,18 @@ ROW = (
     "{% if r.act == 'switch' and not r.text %}{% set r.text = state_translated(e) %}{% endif %}"
     "{% set key = [d ~ '/' ~ dc ~ ':' ~ s, d ~ '/' ~ dc, d ~ ':' ~ s, d] | select('in', icons)"
     " | first | default('') %}{% set icon = icons[key] if key else 'help-circle-outline' %}"
-    "{% set name = (state_attr(e, 'friendly_name') or e)[:24] %}"
+    "{% set lk = looks[e] if e in looks else {} %}"
+    "{% set name = (lk.get('name') or state_attr(e, 'friendly_name') or e)[:24] %}"
+    "{% set hue = lk.get('color') or '' %}"
+    "{% if d in ['light', 'switch', 'input_boolean', 'automation', 'siren', 'humidifier', 'fan',"
+    " 'cover', 'climate', 'timer', 'binary_sensor'] %}{% set active = r.tone != '' %}"
+    "{% elif d == 'group' %}{% set active = s in ['on', 'home', 'open'] %}"
+    "{% else %}{% set active = d != 'lock' and (press or s not in ['off', 'not_home', 'standby',"
+    " 'below_horizon']) %}{% endif %}"
+    "{% set lit = active and not gone %}"
+    "{% set color = hue if lit else '' %}"
     "{% set row = [e, name, icon, r.tone, r.text[:18], r.act, r.detail, r.state, r.left] %}"
+    "{% if color %}{% set row = row + [color] %}{% endif %}"
 )
 ENTITY_TAIL = (
     "{% set exists = states[e] is not none %}{% set bri = state_attr(e, 'brightness') %}"
@@ -122,6 +133,8 @@ ENTITY_TAIL = (
     "{% set extra = {'ago': ([(as_timestamp(utcnow()) - as_timestamp(lt, 0)) | round | int, 0]"
     " | max)"
     " if lt else none} %}{% endif %}"
+    "{% if color %}{% set extra = extra | combine({'color': color}) %}{% endif %}"
+    "{% if hue %}{% set extra = extra | combine({'hue': hue}) %}{% endif %}"
     "{{ {'id': e, 'name': name, 'icon': icon, 'tone': r.tone, 'text': r.text[:18], 'act':"
     " r.act, 'detail': r.detail, 'state': r.state, 'left': r.left, 'raw': s, 'here': exists,"
     " 'bri': ((bri * 100 / 255) | round | int) if bri is number else none, 'pct':"
@@ -168,8 +181,10 @@ ENTITY = (
 class RowMaker:
     """Renders the tile and entity templates with Home Assistant's own template engine."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, get_looks: Callable[[], dict[str, Any]]) -> None:
         self._hass = hass
+        # Asked at every render, so a look saved in the dialog shows at the next question.
+        self._get_looks = get_looks
         # Built once: compiling these texts for every question would be wasted work.
         self._tiles = Template(TILES, hass)
         self._entity = Template(ENTITY, hass)
@@ -178,7 +193,8 @@ class RowMaker:
     def _render(self, template: Template, variables: dict[str, Any]) -> dict[str, Any]:
         # A climate's temperatures are in the unit of the system.
         unit = self._hass.config.units.temperature_unit
-        return json.loads(template.async_render({**variables, "deg": unit}, parse_result=False))
+        variables = {**variables, "deg": unit, "looks": self._get_looks()}
+        return json.loads(template.async_render(variables, parse_result=False))
 
     def tiles(self, ids: list[str]) -> dict[str, Any]:
         """The answer {s, n, t} for a list of entity ids."""

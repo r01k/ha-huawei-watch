@@ -51,6 +51,13 @@
     "step": {
       "init": {
         "title": "Watch settings",
+        "menu_options": {
+          "tiles": "User and list of tiles",
+          "look": "Name and color of a tile"
+        }
+      },
+      "tiles": {
+        "title": "Watch settings",
         "data": {
           "user_id": "User",
           "tiles": "Tiles"
@@ -59,6 +66,54 @@
           "user_id": "The watch can do only what this user may do.",
           "tiles": "Only these entities can be seen and controlled from the watch."
         }
+      },
+      "look": {
+        "title": "Choose a tile",
+        "description": "Which tile gets its own name or color on the watch?",
+        "data": {
+          "tile": "Tile"
+        }
+      },
+      "edit": {
+        "title": "{name}",
+        "description": "How {entity_id} looks on the watch. An empty field uses Home Assistant's own.",
+        "data": {
+          "name": "Name",
+          "color": "Color"
+        },
+        "data_description": {
+          "name": "Empty: Home Assistant's name. Up to 24 characters.",
+          "color": "Used while the entity is on or active. Off stays gray, locks keep green and red."
+        }
+      },
+      "saved": {
+        "title": "Saved",
+        "menu_options": {
+          "look": "Change another tile",
+          "done": "Done"
+        }
+      }
+    },
+    "error": {
+      "tile_gone": "This tile is no longer on the list. Choose another one."
+    }
+  },
+  "selector": {
+    "color": {
+      "options": {
+        "amber": "Amber",
+        "yellow": "Yellow",
+        "orange": "Orange",
+        "pink": "Pink",
+        "purple": "Purple",
+        "indigo": "Indigo",
+        "blue": "Blue",
+        "cyan": "Cyan",
+        "teal": "Teal",
+        "green": "Green",
+        "lime": "Lime",
+        "brown": "Brown",
+        "white": "White"
       }
     }
   }

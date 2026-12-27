@@ -40,7 +40,17 @@ watch; Home Assistant keeps only its hash.
 
 ## Change tiles
 
-Open the entry and choose Configure. Renamed entities keep their tile.
+Open the entry and choose Configure. The menu has two entries:
+
+- User and list of tiles: who the watch acts as, and which entities it shows. Renamed entities
+  keep their tile.
+- Name and color of a tile: choose a tile, then give it a name (up to 24 characters) and a
+  color. A color shows while the entity is on or active; off stays gray, and locks keep green
+  and red. A field left empty uses Home Assistant's own; both empty removes the look. A renamed
+  entity keeps its look, and a tile taken off the list loses it.
+
+The icon of a tile will follow Home Assistant's own icon in a later beta. Watch apps of 1.2.0 or
+older ignore the colors and show their own.
 
 ## Pair again, unpair
 

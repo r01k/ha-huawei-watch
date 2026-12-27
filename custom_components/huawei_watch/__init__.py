@@ -9,7 +9,8 @@ from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
 from homeassistant.helpers.typing import ConfigType
 
 from .api import async_register
-from .const import CONF_MODEL, CONF_NAME, CONF_TILES, DOMAIN
+from .const import CONF_LOOKS, CONF_MODEL, CONF_NAME, CONF_TILES, DOMAIN
+from .looks import Looks
 from .watch import Watch
 
 type HuaweiWatchConfigEntry = ConfigEntry[Watch]
@@ -43,7 +44,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: HuaweiWatchConfigEntry) 
             return
         tiles = [new if tile == old else tile for tile in tiles]
         tiles = list(dict.fromkeys(tiles))
-        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_TILES: tiles})
+        options = {**entry.options, CONF_TILES: tiles}
+        looks = Looks(entry.options).renamed(old, new)
+        if looks:
+            options[CONF_LOOKS] = looks
+        hass.config_entries.async_update_entry(entry, options=options)
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, renamed))
     return True

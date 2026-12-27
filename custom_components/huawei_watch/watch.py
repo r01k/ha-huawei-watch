@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, HomeAssistant
 
 from .const import ACTIONS, CALL_DOMAIN, CONF_KEY_HASH, CONF_TILES, CONF_USER_ID
+from .looks import Looks
 from .rows import RowMaker
 from .scripts import ScriptFields
 
@@ -35,8 +36,12 @@ class Watch:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self._hass = hass
         self._entry = entry
-        self._rows = RowMaker(hass)
+        self._rows = RowMaker(hass, self._looks)
         self._scripts = ScriptFields(hass)
+
+    def _looks(self) -> dict[str, dict[str, str]]:
+        """The looks of the tiles as the rows want them, read at every render."""
+        return Looks(self._entry.options).for_rows()
 
     @property
     def tiles(self) -> list[str]:

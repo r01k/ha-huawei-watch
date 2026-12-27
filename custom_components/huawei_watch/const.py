@@ -11,6 +11,7 @@ CONF_MODEL: Final = "model"
 CONF_USER_ID: Final = "user_id"
 CONF_KEY_HASH: Final = "key_hash"
 CONF_TILES: Final = "tiles"
+CONF_LOOKS: Final = "looks"
 
 PAIR_URL: Final = "/api/huawei_watch/pair"
 WATCH_URL: Final = "/api/huawei_watch/watch"
