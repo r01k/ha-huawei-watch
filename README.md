@@ -34,6 +34,7 @@ watch; Home Assistant keeps only its hash.
   default is refused: set it up in Home Assistant.
 - Garage doors, gates, doors and covers without a device class move only from their own screen on
   the watch; awnings, blinds, curtains, shades, shutters and windows move on a tap.
+- The duration of a timer can be set on its screen, from watch app 1.3.0 on.
 - Details carry a timer's duration, a script's last run, the temperature unit of a thermostat, and
   the options of a select (cut to fit 6 KB, the current one always kept; the watch says "More in
   Home Assistant").
