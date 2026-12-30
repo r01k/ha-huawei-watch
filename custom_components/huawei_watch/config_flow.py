@@ -1,7 +1,8 @@
-"""The Add integration dialog (pairing) and the options dialog (user and tiles)."""
+"""The dialogs of pairing (Add integration, Reconfigure) and the options (user and tiles)."""
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 import secrets
 from typing import Any
 
@@ -113,35 +114,70 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
         """The options dialog."""
         return HuaweiWatchOptionsFlow()
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Type the code the watch shows."""
+    async def _ask_code(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        claimed: Callable[[], Awaitable[ConfigFlowResult]],
+        placeholders: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """The form for the code the watch shows; `claimed` goes on once a watch has it."""
         desk = self._desk()
         errors: dict[str, str] = {}
         if user_input is not None:
             self._request = desk.claim(user_input[CONF_CODE].strip(), self.flow_id)
             if self._request is not None:
-                if self.hass.config_entries.async_entries(DOMAIN):
-                    return await self.async_step_which()
-                return await self.async_step_setup()
+                return await claimed()
             errors[CONF_CODE] = "unknown_code"
-        schema = probatio.Schema({probatio.Required(CONF_CODE): str})
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=probatio.Schema({probatio.Required(CONF_CODE): str}),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Add integration: type the code the watch shows."""
+        return await self._ask_code("user", user_input, self.async_step_which)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reconfigure in the menu of a watch: type the code, and it is paired again."""
+        entry = self._entry(self.context["entry_id"])
+        if entry is None:
+            return self.async_abort(reason="expired")
+
+        async def claimed() -> ConfigFlowResult:
+            return self._pair_again(entry)
+
+        return await self._ask_code("reconfigure", user_input, claimed, {"watch": entry.title})
 
     async def async_step_which(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A new watch, or one that is already here."""
+        """A new watch, or one that is already here; the first one is always new."""
+        if not self.hass.config_entries.async_entries(DOMAIN):
+            return await self.async_step_setup()
         self._desk()
         return self.async_show_menu(step_id="which", menu_options=["setup", "again"])
 
     async def async_step_again(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Give an existing watch a new key; its tiles and user stay."""
-        desk = self._desk()
-        entries = self.hass.config_entries.async_entries(DOMAIN)
+        """Choose the existing watch that is paired again."""
+        self._desk()
         if user_input is None:
+            entries = self.hass.config_entries.async_entries(DOMAIN)
             options = [{"value": e.entry_id, "label": e.title} for e in entries]
             picker = SelectSelector(SelectSelectorConfig(options=options))
             schema = probatio.Schema({probatio.Required(CONF_WATCH): picker})
             return self.async_show_form(step_id="again", data_schema=schema)
-        entry = self.hass.config_entries.async_get_entry(user_input[CONF_WATCH])
+        return self._pair_again(self._entry(user_input[CONF_WATCH]))
+
+    def _entry(self, entry_id: str) -> ConfigEntry | None:
+        """The entry of a watch, or None when it was deleted meanwhile."""
+        return self.hass.config_entries.async_get_entry(entry_id)
+
+    def _pair_again(self, entry: ConfigEntry | None) -> ConfigFlowResult:
+        """Give an existing watch a new key; its tiles and user stay."""
+        desk = self._desk()
         if entry is None or not self._alive(desk):
             return self.async_abort(reason="expired")
         assert self._request is not None
