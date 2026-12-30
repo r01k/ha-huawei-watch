@@ -44,13 +44,21 @@ Open the entry and choose Configure. The menu has two entries:
 
 - User and list of tiles: who the watch acts as, and which entities it shows. Renamed entities
   keep their tile.
-- Name and color of a tile: choose a tile, then give it a name (up to 24 characters) and a
+- Settings of a tile: choose a tile, then give it a name (up to 24 characters) and a
   color. A color shows while the entity is on or active; off stays gray, and locks keep green
   and red. A field left empty uses Home Assistant's own; both empty removes the look. A renamed
   entity keeps its look, and a tile taken off the list loses it.
+  For a tile that acts on a tap, "Ask first" makes the watch ask before it does.
+  Watch apps before 1.3.0 don't ask.
 
-The icon of a tile will follow Home Assistant's own icon in a later beta. Watch apps of 1.2.0 or
-older ignore the colors and show their own.
+The watch app can edit the same list from 1.3.0 on: Settings on the watch has "Arrange tiles", "Ask
+first" and "Remove a tile". Only the list changes, never the entity. A tile is added here, not on
+the watch. Changes made on both sides at the same time are kept.
+
+The icon of a tile is the one that its entity has in Home Assistant: change it there, in the
+settings of the entity. Icons of other sets than Material Design Icons (mdi:) can't be shown; such
+a tile gets the icon of its kind. Watch apps of 1.2.0 or older ignore the colors and show their
+own icons.
 
 ## Pair again, unpair
 

@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     SelectSelector,
@@ -25,18 +26,19 @@ from homeassistant.helpers.selector import (
 
 from .api import DATA_DESK, async_register
 from .const import (
+    CONF_ASK,
     CONF_KEY_HASH,
-    CONF_LOOKS,
     CONF_MODEL,
     CONF_NAME,
     CONF_TILES,
     CONF_USER_ID,
     DOMAIN,
     LABEL_NAME,
-    SUPPORTED_DOMAINS,
 )
+from .devices import Devices
 from .looks import COLORS, Looks
 from .pairing import PairingDesk, PairRequest
+from .tile_list import TileList
 from .watch import hash_key
 
 CONF_CODE = "code"
@@ -47,7 +49,7 @@ CONF_COLOR = "color"
 
 def clean_ids(ids: list[str]) -> list[str]:
     """Only valid entity ids of supported domains, once each, in order."""
-    good = [i for i in ids if valid_entity_id(i) and i.split(".")[0] in SUPPORTED_DOMAINS]
+    good = [i for i in ids if valid_entity_id(i) and i.split(".")[0] in Devices.DOMAINS]
     return list(dict.fromkeys(good))
 
 
@@ -74,7 +76,7 @@ async def watch_schema(
     if user_id is not None:
         user_key = probatio.Required(CONF_USER_ID, default=user_id)
     entities = EntitySelector(
-        EntitySelectorConfig(domain=SUPPORTED_DOMAINS, multiple=True, reorder=True)
+        EntitySelectorConfig(domain=Devices.DOMAINS, multiple=True, reorder=True)
     )
     return probatio.Schema(
         {
@@ -190,18 +192,29 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class HuaweiWatchOptionsFlow(OptionsFlow):
-    """Change the user and the tiles of a watch, and the name and color of a tile."""
+    """Change the user and the tiles of a watch, and the settings of a tile."""
 
     def __init__(self) -> None:
         self._tile: str | None = None
+        # What the open form showed: the watch can change the list meanwhile.
+        self._shown: list[str] = []
+        self._was_asking = False
+
+    @property
+    def _list(self) -> TileList:
+        """The list as it is at this moment."""
+        return TileList(self.config_entry.options)
 
     def _tiles(self) -> list[str]:
-        """The list as it is at this moment."""
-        return list(self.config_entry.options.get(CONF_TILES, []))
+        """The entity ids of the list as it is at this moment."""
+        return self._list.ids
+
+    def _save(self, options: dict[str, Any]) -> None:
+        self.hass.config_entries.async_update_entry(self.config_entry, options=options)
 
     def _shown_name(self, entity_id: str) -> str:
         """The look's name, else Home Assistant's name, else the id."""
-        name = Looks(self.config_entry.options).of(entity_id).get(CONF_NAME)
+        name = self._list.looks.of(entity_id).get(CONF_NAME)
         return name or self._ha_name(entity_id)
 
     def _ha_name(self, entity_id: str) -> str:
@@ -214,13 +227,6 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         """Close the dialog with the options as they are."""
         return self.async_create_entry(data=dict(self.config_entry.options))
 
-    def _options_with(self, looks: dict[str, dict[str, str]]) -> dict[str, Any]:
-        """The options as they are now, with these looks (no key when there are none)."""
-        options = {k: v for k, v in self.config_entry.options.items() if k != CONF_LOOKS}
-        if looks:
-            options[CONF_LOOKS] = looks
-        return options
-
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The menu; with an empty list there is only the list to change."""
         if not self._tiles():
@@ -231,18 +237,19 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         """The user and the tiles again."""
         entry = self.config_entry
         if user_input is not None:
-            tiles = clean_ids(user_input[CONF_TILES])
             data = {**entry.data, CONF_USER_ID: user_input[CONF_USER_ID]}
             self.hass.config_entries.async_update_entry(entry, data=data)
-            # The options as they are now: a look saved while this dialog was open stays.
-            options = self._options_with(Looks(entry.options).without_missing(tiles))
-            options[CONF_TILES] = tiles
-            return self.async_create_entry(data=options)
-        schema = await watch_schema(self.hass, entry.data[CONF_USER_ID], self._tiles())
+            # Only what he changed: what the watch did while this dialog was open stays.
+            wanted = clean_ids(user_input[CONF_TILES])
+            self._save(self._list.merged(self._shown, wanted))
+            return self._closing()
+        shown = self._tiles()
+        schema = await watch_schema(self.hass, entry.data[CONF_USER_ID], shown)
+        self._shown = shown
         return self.async_show_form(step_id="tiles", data_schema=schema)
 
     async def async_step_look(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the tile whose name and color change."""
+        """Choose the tile whose settings change."""
         tiles = self._tiles()
         if not tiles:
             return self._closing()
@@ -257,8 +264,9 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         schema = probatio.Schema({probatio.Required(CONF_TILE): picker})
         return self.async_show_form(step_id="look", data_schema=schema, errors=errors)
 
-    def _edit_schema(self, values: dict[str, str]) -> probatio.Schema:
-        """The two fields, with suggested values (not defaults: a cleared field stays empty)."""
+    def _edit_schema(self, values: dict[str, str], tile: str) -> probatio.Schema:
+        """Name and color with suggested values (not defaults: a cleared field stays empty), and
+        whether it asks first for a tile that can."""
         selectors = {
             CONF_NAME: str,
             CONF_COLOR: SelectSelector(
@@ -273,29 +281,32 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         for key, selector in selectors.items():
             description = {"suggested_value": values[key]} if values.get(key) else None
             fields[probatio.Optional(key, description=description)] = selector
+        if Devices.of(self.hass, tile, {}).can_ask:
+            fields[probatio.Required(CONF_ASK, default=self._was_asking)] = BooleanSelector()
         return probatio.Schema(fields)
 
     async def async_step_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Name and color of the chosen tile; both empty removes the look."""
-        entry = self.config_entry
+        """The settings of the chosen tile; an empty name and color remove the look."""
         tile = self._tile
         if tile is None or tile not in self._tiles():
             # The tile left the list meanwhile: the choice comes again, with the error.
             return await self.async_step_look({CONF_TILE: ""})
-        values = Looks(entry.options).of(tile)
+        values = self._list.looks.of(tile)
         if user_input is not None:
             values = {k: user_input.get(k) or "" for k in (CONF_NAME, CONF_COLOR)}
             fields = {
                 CONF_NAME: Looks.clean_name(values[CONF_NAME]),
                 CONF_COLOR: values[CONF_COLOR],
             }
-            looks = Looks(entry.options).with_look(tile, fields)
-            options = self._options_with(looks)
-            self.hass.config_entries.async_update_entry(entry, options=options)
+            self._save(self._list.with_look(tile, fields))
+            is_asking = user_input.get(CONF_ASK, self._was_asking)
+            if is_asking != self._was_asking:
+                self._save(self._list.with_ask(tile, is_asking))
             return await self.async_step_saved()
+        self._was_asking = tile in self._list.asking
         return self.async_show_form(
             step_id="edit",
-            data_schema=self._edit_schema(values),
+            data_schema=self._edit_schema(values, tile),
             description_placeholders={"name": self._ha_name(tile), "entity_id": tile},
         )
 

@@ -53,7 +53,7 @@
         "title": "Watch settings",
         "menu_options": {
           "tiles": "User and list of tiles",
-          "look": "Name and color of a tile"
+          "look": "Settings of a tile"
         }
       },
       "tiles": {
@@ -64,12 +64,12 @@
         },
         "data_description": {
           "user_id": "The watch can do only what this user may do.",
-          "tiles": "Only these entities can be seen and controlled from the watch."
+          "tiles": "Only these entities can be seen and controlled from the watch. They can also be arranged and removed on the watch."
         }
       },
       "look": {
         "title": "Choose a tile",
-        "description": "Which tile gets its own name or color on the watch?",
+        "description": "Which tile do you want to change on the watch?",
         "data": {
           "tile": "Tile"
         }
@@ -79,11 +79,13 @@
         "description": "How {entity_id} looks on the watch. An empty field uses Home Assistant's own.",
         "data": {
           "name": "Name",
-          "color": "Color"
+          "color": "Color",
+          "ask": "Ask first"
         },
         "data_description": {
           "name": "Empty: Home Assistant's name. Up to 24 characters.",
-          "color": "Used while the entity is on or active. Off stays gray, locks keep green and red."
+          "color": "Used while the entity is on or active. Off stays gray, locks keep green and red.",
+          "ask": "A tap on the tile opens a question before anything happens. The watch app must be 1.3.0 or newer."
         }
       },
       "saved": {
