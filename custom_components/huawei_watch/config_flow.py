@@ -22,17 +22,14 @@ from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import entity_registry as er, label_registry as lr
 from homeassistant.helpers.http import current_request
 from homeassistant.helpers.selector import (
-    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
-    SelectSelectorMode,
 )
 
 from .api import DATA_DESK, async_register
 from .const import (
-    CONF_ASK,
     CONF_KEY_HASH,
     CONF_MODEL,
     CONF_NAME,
@@ -42,8 +39,8 @@ from .const import (
     LABEL_NAME,
 )
 from .devices import Devices
-from .looks import COLORS, Looks
 from .pairing import PairingDesk, PairRequest
+from .tile_form import TileForm, TileLists, TileProblem, TileYaml
 from .tile_list import TileList
 from .watch import hash_key
 
@@ -51,8 +48,6 @@ _LOGGER = logging.getLogger(__name__)
 
 CONF_CODE = "code"
 CONF_WATCH = "watch"
-CONF_TILE = "tile"
-CONF_COLOR = "color"
 
 
 def clean_ids(ids: list[str]) -> list[str]:
@@ -230,49 +225,31 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class HuaweiWatchOptionsFlow(OptionsFlow):
-    """Change the tiles of a watch, and the settings of a tile."""
+    """Change the tiles of a watch."""
 
     def __init__(self) -> None:
-        self._tile: str | None = None
-        # What the open form showed: the watch can change the list meanwhile.
+        # What the open dialog started with: the watch can change the list meanwhile.
         self._shown: list[str] = []
-        self._was_asking = False
+        self._form: TileForm | None = None
 
     @property
     def _list(self) -> TileList:
         """The list as it is at this moment."""
         return TileList(self.config_entry.options)
 
-    def _tiles(self) -> list[str]:
-        """The entity ids of the list as it is at this moment."""
-        return self._list.ids
-
-    def _save(self, options: dict[str, Any]) -> None:
+    def _save(self, options: dict[str, Any]) -> ConfigFlowResult:
+        """Save the options and close the dialog."""
         self.hass.config_entries.async_update_entry(self.config_entry, options=options)
-
-    def _shown_name(self, entity_id: str) -> str:
-        """The look's name, else Home Assistant's name, else the id."""
-        name = self._list.looks.of(entity_id).get(CONF_NAME)
-        return name or self._ha_name(entity_id)
-
-    def _ha_name(self, entity_id: str) -> str:
-        state = self.hass.states.get(entity_id)
-        if state is None:
-            return entity_id
-        return state.attributes.get("friendly_name") or entity_id
-
-    def _closing(self) -> ConfigFlowResult:
-        """Close the dialog with the options as they are."""
-        return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_create_entry(data=options)
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The menu; with an empty list there is only the list to change. Right after pairing the
         tiles come first (HuaweiWatchConfigFlow.async_on_create_entry)."""
         if user_input is not None or self._takes_over():
             return await self.async_step_first()
-        if not self._tiles():
+        if not self._list.ids:
             return await self.async_step_tiles()
-        return self.async_show_menu(step_id="init", menu_options=["tiles", "look"])
+        return self.async_show_menu(step_id="init", menu_options=["tiles", "yaml"])
 
     def _takes_over(self) -> bool:
         """Whether the dialog that was made ready after pairing still waits; this one replaces it.
@@ -289,99 +266,50 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         return bool(waiting)
 
     async def async_step_first(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Right after pairing: only the tiles."""
-        return await self._ask_tiles("first", user_input)
-
-    async def async_step_tiles(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The tiles again."""
-        return await self._ask_tiles("tiles", user_input)
-
-    async def _ask_tiles(
-        self, step_id: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
-        """The form with the list of tiles; its answer is saved."""
+        """Right after pairing: only the tiles, many at once."""
         if user_input is not None:
             # Only what he changed: what the watch did while this dialog was open stays.
             wanted = clean_ids(user_input[CONF_TILES])
-            self._save(self._list.merged(self._shown, wanted))
-            return self._closing()
-        self._shown = self._tiles()
+            return self._save(self._list.merged(self._shown, wanted))
+        self._shown = self._list.ids
         entities = EntitySelector(
             EntitySelectorConfig(domain=Devices.DOMAINS, multiple=True, reorder=True)
         )
         schema = {probatio.Optional(CONF_TILES, default=self._shown): entities}
         return self.async_show_form(
-            step_id=step_id,
+            step_id="first",
             data_schema=probatio.Schema(schema),
             description_placeholders={"watch": self.config_entry.title},
         )
 
-    async def async_step_look(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the tile whose settings change."""
-        tiles = self._tiles()
-        if not tiles:
-            return self._closing()
-        errors = {}
-        if user_input is not None:
-            if user_input[CONF_TILE] in tiles:
-                self._tile = user_input[CONF_TILE]
-                return await self.async_step_edit()
-            errors["base"] = "tile_gone"
-        options = [{"value": i, "label": "%s (%s)" % (self._shown_name(i), i)} for i in tiles]
-        picker = SelectSelector(SelectSelectorConfig(options=options))
-        schema = probatio.Schema({probatio.Required(CONF_TILE): picker})
-        return self.async_show_form(step_id="look", data_schema=schema, errors=errors)
+    async def async_step_tiles(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The tiles as a list for each page."""
+        return self._edit("tiles", TileLists, user_input)
 
-    def _edit_schema(self, values: dict[str, str], tile: str) -> probatio.Schema:
-        """Name and color with suggested values (not defaults: a cleared field stays empty), and
-        whether it asks first for a tile that can."""
-        selectors = {
-            CONF_NAME: str,
-            CONF_COLOR: SelectSelector(
-                SelectSelectorConfig(
-                    options=list(COLORS),
-                    mode=SelectSelectorMode.DROPDOWN,
-                    translation_key="color",
-                )
-            ),
-        }
-        fields: dict[Any, Any] = {}
-        for key, selector in selectors.items():
-            description = {"suggested_value": values[key]} if values.get(key) else None
-            fields[probatio.Optional(key, description=description)] = selector
-        if Devices.of(self.hass, tile, {}).can_ask:
-            fields[probatio.Required(CONF_ASK, default=self._was_asking)] = BooleanSelector()
-        return probatio.Schema(fields)
+    async def async_step_yaml(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The tiles as YAML."""
+        return self._edit("yaml", TileYaml, user_input)
 
-    async def async_step_edit(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The settings of the chosen tile; an empty name and color remove the look."""
-        tile = self._tile
-        if tile is None or tile not in self._tiles():
-            # The tile left the list meanwhile: the choice comes again, with the error.
-            return await self.async_step_look({CONF_TILE: ""})
-        values = self._list.looks.of(tile)
-        if user_input is not None:
-            values = {k: user_input.get(k) or "" for k in (CONF_NAME, CONF_COLOR)}
-            fields = {
-                CONF_NAME: Looks.clean_name(values[CONF_NAME]),
-                CONF_COLOR: values[CONF_COLOR],
-            }
-            self._save(self._list.with_look(tile, fields))
-            is_asking = user_input.get(CONF_ASK, self._was_asking)
-            if is_asking != self._was_asking:
-                self._save(self._list.with_ask(tile, is_asking))
-            return await self.async_step_saved()
-        self._was_asking = tile in self._list.asking
+    def _edit(
+        self, step_id: str, kind: type[TileForm], user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """One of the two forms. What can't be saved stays in it, with the reason."""
+        errors: dict[str, str] = {}
+        # The frontend shows an error only when all that its text names is there.
+        places = {"watch": self.config_entry.title, "tile": "", "line": ""}
+        if self._form is None or user_input is None:
+            self._form = kind(self.hass, self._list)
+            user_input = None
+        else:
+            try:
+                pages = self._form.read(user_input)
+                return self._save(self._list.edited(self._form.shown, pages))
+            except TileProblem as problem:
+                errors[problem.form_field] = problem.key
+                places.update(problem.places)
         return self.async_show_form(
-            step_id="edit",
-            data_schema=self._edit_schema(values, tile),
-            description_placeholders={"name": self._ha_name(tile), "entity_id": tile},
+            step_id=step_id,
+            data_schema=self._form.schema(user_input),
+            errors=errors,
+            description_placeholders=places,
         )
-
-    async def async_step_saved(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Saved: another tile, or done."""
-        return self.async_show_menu(step_id="saved", menu_options=["look", "done"])
-
-    async def async_step_done(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Close with the options as they are."""
-        return self._closing()

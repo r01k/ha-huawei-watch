@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -58,13 +59,16 @@ class RowMaker:
         ha: what the watch can show: 1 for Home Assistant's own colors, 2 for its icons, too. With
         those the answer has {i: 1}. For 2 it also has {q}: a digit for each row, whether a tap can
         ask first and does. It says that the watch may edit the list. And {o}: the options of
-        the lists by entity id, as far as there is room; the watch asks for the others."""
+        the lists by entity id, as far as there is room; the watch asks for the others. {p} is there
+        when a person made the pages: a digit for each one, its number of rows."""
         listed = self._get_list()
         looks = listed.looks.for_rows()
         asking = listed.asking
         style = self._style_for(ha)
         rows: list[list[Any]] = []
         questions = ""
+        pages = self._pages_of(listed)
+        filled: Counter[int] = Counter()
         lists: list[Device] = []
         room = style.TEXT_BYTES
         for entity_id in ids:
@@ -77,6 +81,7 @@ class RowMaker:
                 break
             rows.append(row)
             questions += self._question(device, asking)
+            filled[pages.get(entity_id, 0)] += 1
             if device.options:
                 lists.append(device)
         is_day = self._hass.states.is_state("sun.sun", "above_horizon")
@@ -86,7 +91,17 @@ class RowMaker:
         if ha == 2:
             answer["q"] = questions
             answer["o"] = self._options(lists, room)
+            if pages:
+                answer["p"] = "".join(str(filled[page]) for page in sorted(filled))
         return answer
+
+    @staticmethod
+    def _pages_of(listed: TileList) -> dict[str, int]:
+        """The page of every tile, when a person made the pages."""
+        if listed.sizes is None:
+            return {}
+        pages = enumerate(listed.pages)
+        return {tile.entity_id: number for number, page in pages for tile in page}
 
     def _options(self, lists: list[Device], room: int) -> dict[str, list[str]]:
         """The options of these devices that fit, each list whole."""

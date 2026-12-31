@@ -141,16 +141,45 @@ have been deleted or deactivated. Tap Pair again on the watch and use Reconfigur
 
 ## Change the tiles
 
-Open the entry and choose Configure. The menu has two entries (while the watch has no tiles, Choose
-tiles opens directly):
+Open the entry and choose Configure. The menu has two entries, which change the same list (while the
+watch has no tiles, the list opens directly):
 
-- Choose tiles: which entities the watch shows. Renamed entities keep their tiles.
-- Customize a tile: choose a tile, then give it a name (up to 24 characters) and a color. The color
-  shows while the entity is on or active. Off is always gray, and locks stay green or red. Empty
-  fields use Home Assistant's defaults. A renamed entity keeps its customizations, and removing a
-  tile deletes them.
-  For a tile that acts on a tap, turn on "Ask first" to require confirmation. Requires watch app
-  1.3.0 or later.
+- Edit tiles: a list for each page of the watch. Drag a tile by its handle to move it, also to
+  another page. A page holds 1 to 7 tiles. There is always one empty page at the end for starting a
+  new one, up to 6 pages. Settings is one more tile on the last page, so page 6 holds up to 6 tiles.
+- Edit tiles in YAML: everything at once, as text.
+
+Renamed entities keep their tiles. The watch can see and control only the entities on this list.
+
+Each tile has these settings:
+
+- Name: up to 24 characters. `<Default>` stands for the name from Home Assistant. Clear the field to
+  show no name.
+- Color: shows while the entity is on or active. Off is always gray, and locks stay green or red. The
+  watch uses lighter shades than Home Assistant, so that the text stays readable.
+- Ask first: requires confirmation before a tap does anything. Only for tiles that act on a tap.
+  Requires watch app 1.3.0 or later.
+
+In YAML it looks like this. Only `entity` is required:
+
+```yaml
+- page:
+  - entity: light.kitchen
+    name: Kitchen
+    color: amber
+  - entity: scene.movie_night
+    ask_first: true
+- page:
+  - entity: light.garage
+    name: ""  # no name
+```
+
+Comments aren't kept.
+
+Your own pages and tiles without a name need a later version of the watch app. Until then, the watch
+shows the same tiles in the same order, 7 per page, with their names.
+
+If you can't drag a tile to another page after an update, reload the page in your browser.
 
 You can also edit this list in the watch app's settings, with "Arrange tiles", "Ask first" and
 "Remove a tile". Requires watch app 1.3.0 or later. This only changes the list, never the entity. You

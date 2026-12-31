@@ -6,7 +6,7 @@ are only here: the app draws them by the `act` of their row.
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Any, Final
 
 from homeassistant.core import HomeAssistant
 
@@ -49,7 +49,7 @@ class Devices:
     DOMAINS: Final = sorted(BY_DOMAIN)
 
     @classmethod
-    def of(cls, hass: HomeAssistant, entity_id: str, look: dict[str, str]) -> Device:
+    def of(cls, hass: HomeAssistant, entity_id: str, look: dict[str, Any]) -> Device:
         """The device of an entity, as it is now. It can be one that has no state."""
         kind = cls.BY_DOMAIN.get(entity_id.split(".")[0], Device)
         return kind(hass, entity_id, look)

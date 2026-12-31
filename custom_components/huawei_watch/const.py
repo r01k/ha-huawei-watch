@@ -13,6 +13,7 @@ CONF_KEY_HASH: Final = "key_hash"
 CONF_TILES: Final = "tiles"
 CONF_LOOKS: Final = "looks"
 CONF_ASK: Final = "ask"
+CONF_PAGES: Final = "pages"
 
 PAIR_URL: Final = "/api/huawei_watch/pair"
 WATCH_URL: Final = "/api/huawei_watch/watch"

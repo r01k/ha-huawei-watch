@@ -53,8 +53,8 @@
       "init": {
         "title": "Watch settings",
         "menu_options": {
-          "tiles": "Choose tiles",
-          "look": "Customize a tile"
+          "tiles": "Edit tiles",
+          "yaml": "Edit tiles in YAML"
         }
       },
       "first": {
@@ -62,69 +62,72 @@
         "description": "Your watch is paired, so you can take your time. Choose the entities to show on it. You can change them later under Configure.",
         "data": {
           "tiles": "Tiles"
-        },
-        "data_description": {
-          "tiles": "The watch can see and control only these entities."
         }
       },
       "tiles": {
-        "title": "Choose tiles for {watch}",
+        "title": "Tiles for {watch}",
         "data": {
-          "tiles": "Tiles"
+          "page_1": "Page 1",
+          "page_2": "Page 2",
+          "page_3": "Page 3",
+          "page_4": "Page 4",
+          "page_5": "Page 5",
+          "page_6": "Page 6"
+        }
+      },
+      "yaml": {
+        "title": "Tiles for {watch}",
+        "data": {
+          "yaml": "Tiles in YAML"
         },
         "data_description": {
-          "tiles": "The watch can see and control only these entities. You can also reorder and remove them on the watch."
-        }
-      },
-      "look": {
-        "title": "Choose a tile",
-        "description": "Choose the tile to customize.",
-        "data": {
-          "tile": "Tile"
-        }
-      },
-      "edit": {
-        "title": "{name}",
-        "description": "Choose how {entity_id} looks on the watch. Empty fields use Home Assistant's defaults.",
-        "data": {
-          "name": "Name",
-          "color": "Color",
-          "ask": "Ask first"
-        },
-        "data_description": {
-          "name": "Leave empty to use the name from Home Assistant. Up to 24 characters.",
-          "color": "Used when the entity is on or active. Off is always gray, and locks stay green or red.",
-          "ask": "Asks you to confirm before a tap does anything. Requires watch app 1.3.0 or later."
-        }
-      },
-      "saved": {
-        "title": "Saved",
-        "menu_options": {
-          "look": "Customize another tile",
-          "done": "Done"
+          "yaml": "Leave out `name` to use the name from Home Assistant, or set it to `\"\"` to show no name."
         }
       }
     },
     "error": {
-      "tile_gone": "This tile is no longer on the watch. Choose another one."
+      "no_entity": "A tile on this page has no entity. Choose one or remove the tile.",
+      "twice": "{tile} is on the list twice. Remove one.",
+      "unknown_entity": "{tile} doesn't exist in Home Assistant. Remove it or choose another entity.",
+      "not_shown": "The watch can't show {tile}. Choose another entity.",
+      "long_name": "The name of {tile} is too long. Names can have up to 24 characters.",
+      "unknown_color": "The watch can't show the color of {tile}. Choose another one.",
+      "cannot_ask": "{tile} has its own screen on the watch, so turn off Ask first.",
+      "full_page": "A page holds up to 7 tiles. Move one to another page.",
+      "full_last_page": "Page 6 holds up to 6 tiles, because Settings is on it too. Move or remove one.",
+      "empty": "The list is empty. To remove all tiles, enter [].",
+      "bad_yaml": "Line {line}: this isn't valid YAML.",
+      "no_page": "Line {line}: put the tiles in a list under `- page:`.",
+      "bad_value": "Line {line}: {tile} can't have this value.",
+      "unknown_setting": "Line {line}: {tile} isn't a tile setting. Use entity, name, color, or ask_first.",
+      "no_entity_line": "Line {line}: every tile needs an entity.",
+      "twice_line": "Line {line}: {tile} is already on the list.",
+      "unknown_entity_line": "Line {line}: {tile} doesn't exist in Home Assistant.",
+      "not_shown_line": "Line {line}: the watch can't show {tile}.",
+      "long_name_line": "Line {line}: names can have up to 24 characters.",
+      "unknown_color_line": "Line {line}: {tile} isn't a tile color. Choose from red, pink, purple, deep-purple, indigo, blue, light-blue, cyan, teal, green, light-green, lime, yellow, amber, orange, deep-orange, brown, light-grey, grey, dark-grey, blue-grey, and white.",
+      "cannot_ask_line": "Line {line}: {tile} has its own screen on the watch, so remove ask_first.",
+      "full_page_line": "Line {line}: a page holds up to 7 tiles. Move one to another page.",
+      "full_last_page_line": "Line {line}: page 6 holds up to 6 tiles, because Settings is on it too. Move or remove one.",
+      "too_many_pages_line": "Line {line}: the watch shows up to 6 pages. Move these tiles to other pages or remove them."
     }
   },
   "selector": {
-    "color": {
-      "options": {
-        "amber": "Amber",
-        "yellow": "Yellow",
-        "orange": "Orange",
-        "pink": "Pink",
-        "purple": "Purple",
-        "indigo": "Indigo",
-        "blue": "Blue",
-        "cyan": "Cyan",
-        "teal": "Teal",
-        "green": "Green",
-        "lime": "Lime",
-        "brown": "Brown",
-        "white": "White"
+    "tile": {
+      "fields": {
+        "entity": {
+          "name": "Entity"
+        },
+        "name": {
+          "name": "Name",
+          "description": "Clear the field to show no name."
+        },
+        "color": {
+          "name": "Color"
+        },
+        "ask_first": {
+          "name": "Ask first"
+        }
       }
     }
   }

@@ -60,7 +60,7 @@ class Device:
         "opts": "options",
     }
 
-    def __init__(self, hass: HomeAssistant, entity_id: str, look: dict[str, str]) -> None:
+    def __init__(self, hass: HomeAssistant, entity_id: str, look: dict[str, Any]) -> None:
         """look: the name and color that a person gave to the tile, if any (looks.py)."""
         found = hass.states.get(entity_id)
         self._hass = hass
@@ -160,6 +160,11 @@ class Device:
         """The name on the tile."""
         name = self._look.get("name") or self.attribute("friendly_name") or self.entity_id
         return str(name)[:NAME_LENGTH]
+
+    @property
+    def is_unnamed(self) -> bool:
+        """Its tile shows no name."""
+        return self._look.get("unnamed") is True
 
     @property
     def hue(self) -> str:

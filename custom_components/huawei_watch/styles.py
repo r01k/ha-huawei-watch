@@ -100,10 +100,13 @@ class EntityStyle(HaStyle):
         return self._icons.name(device)
 
     def row(self, device: Device) -> list[Any]:
-        """One that moves sideways has 1 behind its color: no icon tells it any more."""
+        """Behind the color: 1 for one that moves sideways, which no icon tells any more, then 1 for
+        a tile without its name. The name itself is there for the other screens."""
         row = super().row(device)
-        if device.is_sideways:
-            row = [*row, ""][:10] + [1]
+        if device.is_sideways or device.is_unnamed:
+            row = [*row, ""][:10] + [int(device.is_sideways)]
+        if device.is_unnamed:
+            row.append(1)
         return row
 
     def details(self, device: Device) -> dict[str, Any]:
@@ -111,4 +114,6 @@ class EntityStyle(HaStyle):
         details = {**super().details(device), "tile": self.tile_icon(device)}
         if device.is_sideways:
             details["side"] = 1
+        if device.is_unnamed:
+            details["unnamed"] = 1
         return details
