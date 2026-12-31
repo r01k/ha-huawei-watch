@@ -7,6 +7,12 @@ You'll also need the HA Watch app on your watch. It isn't published yet.
 
 This is beta software. Version numbers include `beta` until the first stable release.
 
+## Supported watches
+
+HA Watch is built for Huawei's lightweight HarmonyOS watches (lite wearable, API 7). It has only
+been tested on the Huawei Watch GT 5 Pro with HarmonyOS 6.0.0. Other models may work but are
+untested. It is not for Wear OS or Apple Watch.
+
 ## Install
 
 You need Home Assistant 2026.11 or newer.
@@ -28,10 +34,21 @@ Updating the watch app keeps the pairing too.
 1. Open HA Watch on the watch, tap Set up and enter the address of your Home Assistant: http or
    https, the name or IP address, and the port if there is one.
 2. In Home Assistant: Settings > Devices & services > Add integration > Huawei Watch.
-3. The watch now shows a 6-digit code. Enter it in the dialog. If you already have a watch in Home
-   Assistant, choose "A new watch". Then choose the user the watch acts as and the entities for its
-   tiles.
-4. Keep HA Watch open until your tiles appear.
+3. The watch now shows a 6-digit code. Enter it in the dialog, and keep HA Watch open until the code
+   disappears. If you already have a watch in Home Assistant, choose "A new watch".
+4. Your watch is paired. Now choose the entities for its tiles. Take your time: you don't need the
+   watch for this. The watch shows "No tiles yet" until you choose some. While HA Watch is open, new
+   tiles appear within a few seconds. If you close the dialog, you can choose the tiles later under
+   Configure.
+
+**The app closed before the code disappeared?** Open it again within 10 minutes, and it finishes
+pairing by itself. Later than that, use Reconfigure as described below.
+
+The watch is linked to the user who pairs it. To link it to another user, sign in to Home
+Assistant as that user and pair the watch again. Only administrators can pair a watch.
+
+If you give entities the label "Huawei Watch" before pairing, they become the first tiles and show up
+right after pairing.
 
 The watch shows a code only while a pairing dialog is open. Each entry is one watch. The key stays
 on the watch; Home Assistant keeps only its hash.
@@ -48,8 +65,8 @@ Reloading it doesn't help.
    watch and choose Reconfigure.
 3. Enter the code from the watch, and keep HA Watch open until your tiles appear.
 
-The watch keeps its user, its tiles and their settings. It gets a new key, and the old one stops
-working immediately.
+The watch keeps its tiles and their settings, and is linked to the user who pairs it again. It gets
+a new key, and the old one stops working immediately.
 
 **No Reconfigure in the menu?** If the entry is disabled, enable it. Otherwise your version of the
 integration is older: update it and restart Home Assistant. Or go to Add integration > Huawei Watch,
@@ -62,16 +79,15 @@ model.
 ## Unpair or delete a watch
 
 **Unpair on the watch:** go to the Settings tile > Unpair. The watch forgets the address and its
-key. The entry in Home Assistant stays, with its user and tiles, so you can pair the watch again
-later.
+key. The entry in Home Assistant stays, with its tiles, so you can pair the watch again later.
 
 Unpairing also works without a connection. In that case, Home Assistant doesn't know about it and
 still accepts the old key until you pair the watch again or delete its entry. The key is no longer
 on the watch.
 
 **Delete in Home Assistant:** choose Delete in the entry's three-dot menu. This deletes the watch's
-list of tiles, their names, colors and "Ask first" settings, and the choice of user. Your entities
-aren't affected. The watch then shows "No longer paired". To use it again, pair it as a new watch.
+list of tiles and their names, colors and "Ask first" settings. Your entities aren't affected. The
+watch then shows "No longer paired". To use it again, pair it as a new watch.
 
 ## Change the address or move Home Assistant
 
@@ -101,10 +117,13 @@ versions). The code appears a few seconds after you open the dialog. If it doesn
 A code that isn't used within 5 minutes is replaced by a new one. Always enter the one on the
 screen.
 
-If Home Assistant restarts before your tiles appear, pair the watch again.
+If Home Assistant restarts while the watch still shows the code, start over. If the watch is already
+in Home Assistant by then, use Reconfigure.
 
-If the watch goes straight back to "No longer paired" after pairing, its user was deleted or
-deactivated. Open Configure > User and tiles, choose another user, and open HA Watch again.
+**"No tiles yet"?** Your watch is paired, but its list is empty. Open Configure and choose its tiles.
+
+If the watch shows "No longer paired" but is still in Home Assistant, the user it was linked to may
+have been deleted or deactivated. Tap Pair again on the watch and use Reconfigure.
 
 ## What the watch can do with a tile
 
@@ -113,17 +132,19 @@ deactivated. Open Configure > User and tiles, choose another user, and open HA W
   won't run until you set one in Home Assistant.
 - Garage doors, gates, doors and covers without a device class can only be moved from their own
   screen on the watch; awnings, blinds, curtains, shades, shutters and windows move on a tap.
-- The duration of a timer can be set on its screen, from watch app 1.3.0 on.
+- Covers that can only tilt can be tilted open and closed. For covers that also move up and down,
+  you can only set the position. Requires watch app 1.3.0-beta.11 or later.
+- You can set a timer's duration on its screen. Requires watch app 1.3.0 or later.
 - Detail screens show a timer's duration, when a script last ran, a thermostat's temperature unit
   and a select's options. Very long option lists are cut off, keeping the current one, and the watch
   shows "More in Home Assistant".
 
-## Change the user or tiles
+## Change the tiles
 
-Open the entry and choose Configure. The menu has two entries:
+Open the entry and choose Configure. The menu has two entries (while the watch has no tiles, Choose
+tiles opens directly):
 
-- User and tiles: who the watch acts as and which entities it shows. Renamed entities keep their
-  tiles.
+- Choose tiles: which entities the watch shows. Renamed entities keep their tiles.
 - Customize a tile: choose a tile, then give it a name (up to 24 characters) and a color. The color
   shows while the entity is on or active. Off is always gray, and locks stay green or red. Empty
   fields use Home Assistant's defaults. A renamed entity keeps its customizations, and removing a
@@ -131,19 +152,20 @@ Open the entry and choose Configure. The menu has two entries:
   For a tile that acts on a tap, turn on "Ask first" to require confirmation. Requires watch app
   1.3.0 or later.
 
-The watch app can edit the same list from 1.3.0 on: Settings on the watch has "Arrange tiles", "Ask
-first" and "Remove a tile". Only the list changes, never the entity. Add tiles here; you can't add
-them on the watch. Changes made in both places at once are all kept.
+You can also edit this list in the watch app's settings, with "Arrange tiles", "Ask first" and
+"Remove a tile". Requires watch app 1.3.0 or later. This only changes the list, never the entity. You
+can't add tiles on the watch, only here. If you make changes in both places at once, all of them are
+kept.
 
-The icon of a tile is the one that its entity has in Home Assistant: change it there, in the
-settings of the entity. Icons of other sets than Material Design Icons (mdi:) can't be shown; such a
-tile gets the icon of its kind. Watch app versions 1.2.0 and earlier ignore colors and use their own
-icons.
+A tile uses its entity's icon from Home Assistant. To change it, open the entity's settings in Home
+Assistant. Only Material Design Icons (mdi:) are supported; with any other icon, the tile shows a
+default one. Watch app versions 1.2.0 and earlier ignore colors and use their own icons.
 
 ## Security
 
-- The watch has its own key. Anyone holding the watch can do whatever the chosen user can do with
-  the listed entities, including locks. Choose a user without administrator rights.
+- The watch has its own key. Anyone holding the watch can do whatever its user can do with the
+  listed entities, including locks. It never sees or controls an entity that isn't on the list. Its
+  user is the administrator who paired it.
 - No Home Assistant login is stored on the watch. If you lose it, delete its entry and the key stops
   working immediately.
 - Pairing only works while an Add integration or Reconfigure dialog of Huawei Watch is open. The

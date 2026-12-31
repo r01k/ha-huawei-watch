@@ -1,21 +1,26 @@
-"""The dialogs of pairing (Add integration, Reconfigure) and the options (user and tiles)."""
+"""The dialogs of pairing (Add integration, Reconfigure) and the options (tiles)."""
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+import logging
 import secrets
 from typing import Any
 
 import probatio
 
+from homeassistant.auth.models import User
+from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    FlowType,
     OptionsFlow,
 )
 from homeassistant.core import HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import entity_registry as er, label_registry as lr
+from homeassistant.helpers.http import current_request
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -42,6 +47,8 @@ from .pairing import PairingDesk, PairRequest
 from .tile_list import TileList
 from .watch import hash_key
 
+_LOGGER = logging.getLogger(__name__)
+
 CONF_CODE = "code"
 CONF_WATCH = "watch"
 CONF_TILE = "tile"
@@ -63,30 +70,6 @@ def labelled_ids(hass: HomeAssistant) -> list[str]:
     return clean_ids(sorted(e.entity_id for e in entries))
 
 
-async def watch_schema(
-    hass: HomeAssistant, user_id: str | None, tiles: list[str]
-) -> probatio.Schema:
-    """The user and the tiles: the same two fields in the dialog and in the options."""
-    users = await hass.auth.async_get_users()
-    options = [
-        {"value": u.id, "label": u.name or u.id}
-        for u in users
-        if u.is_active and not u.system_generated
-    ]
-    user_key = probatio.Required(CONF_USER_ID)
-    if user_id is not None:
-        user_key = probatio.Required(CONF_USER_ID, default=user_id)
-    entities = EntitySelector(
-        EntitySelectorConfig(domain=Devices.DOMAINS, multiple=True, reorder=True)
-    )
-    return probatio.Schema(
-        {
-            user_key: SelectSelector(SelectSelectorConfig(options=options)),
-            probatio.Optional(CONF_TILES, default=tiles): entities,
-        }
-    )
-
-
 class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
     """Pairs a watch: the code it shows is typed here."""
 
@@ -94,6 +77,7 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._request: PairRequest | None = None
+        self._key = secrets.token_urlsafe(32)
 
     def _desk(self) -> PairingDesk:
         """The desk, with this dialog marked as just advanced."""
@@ -149,7 +133,7 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="expired")
 
         async def claimed() -> ConfigFlowResult:
-            return self._pair_again(entry)
+            return await self._pair_again(entry)
 
         return await self._ask_code("reconfigure", user_input, claimed, {"watch": entry.title})
 
@@ -169,53 +153,71 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
             picker = SelectSelector(SelectSelectorConfig(options=options))
             schema = probatio.Schema({probatio.Required(CONF_WATCH): picker})
             return self.async_show_form(step_id="again", data_schema=schema)
-        return self._pair_again(self._entry(user_input[CONF_WATCH]))
+        return await self._pair_again(self._entry(user_input[CONF_WATCH]))
 
     def _entry(self, entry_id: str) -> ConfigEntry | None:
         """The entry of a watch, or None when it was deleted meanwhile."""
         return self.hass.config_entries.async_get_entry(entry_id)
 
-    def _pair_again(self, entry: ConfigEntry | None) -> ConfigFlowResult:
-        """Give an existing watch a new key; its tiles and user stay."""
+    async def _pair_again(self, entry: ConfigEntry | None) -> ConfigFlowResult:
+        """Give an existing watch a new key and link it to whoever pairs it; its tiles stay."""
         desk = self._desk()
         if entry is None or not self._alive(desk):
             return self.async_abort(reason="expired")
         assert self._request is not None
-        key = secrets.token_urlsafe(32)
-        data = {**entry.data, CONF_KEY_HASH: hash_key(key)}
+        data = {**entry.data, **await self._link()}
         self.hass.config_entries.async_update_entry(entry, data=data)
-        desk.approve(self._request, key)
+        desk.approve(self._request, self._key)
         return self.async_abort(reason="paired_again")
 
     async def async_step_setup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """A new watch: the user it acts as and its tiles."""
-        desk = self._desk()
+        """A new watch: it is linked to whoever pairs it. Its tiles are chosen afterwards, so that
+        nobody has to keep the watch awake meanwhile."""
         request = self._request
-        assert request is not None
-        if user_input is None:
-            schema = await watch_schema(self.hass, None, labelled_ids(self.hass))
-            who = f"{request.name} ({request.model})" if request.model else request.name
-            return self.async_show_form(
-                step_id="setup",
-                data_schema=schema,
-                description_placeholders={"watch": who or "A watch"},
-            )
-        if not self._alive(desk):
+        if not self._alive(self._desk()):
             return self.async_abort(reason="expired")
-        # The key is made now and approved before this call returns, so the removal of the
-        # dialog leaves the request alone.
-        key = secrets.token_urlsafe(32)
-        desk.approve(request, key)
+        assert request is not None
         return self.async_create_entry(
             title=request.name or "Huawei Watch",
             data={
                 CONF_NAME: request.name,
                 CONF_MODEL: request.model,
-                CONF_USER_ID: user_input[CONF_USER_ID],
-                CONF_KEY_HASH: hash_key(key),
+                **await self._link(),
             },
-            options={CONF_TILES: clean_ids(user_input[CONF_TILES])},
+            options={CONF_TILES: labelled_ids(self.hass)},
         )
+
+    async def _link(self) -> dict[str, Any]:
+        """What ties a watch to this pairing: whoever pairs it, and the new key."""
+        user = await self._person()
+        return {
+            CONF_USER_ID: user.id if user else None,
+            CONF_KEY_HASH: hash_key(self._key),
+        }
+
+    async def _person(self) -> User | None:
+        """Whoever is signed in where the code was typed, else the owner of Home Assistant."""
+        web = current_request.get()
+        if web is not None and KEY_HASS_USER in web:
+            return web[KEY_HASS_USER]
+        return await self.hass.auth.async_get_owner()
+
+    async def async_on_create_entry(self, result: ConfigFlowResult) -> ConfigFlowResult:
+        """The entry is loaded: only now the watch gets its key, so that the key always works.
+        Then the dialog goes on with the tiles."""
+        assert self._request is not None
+        self._desk().approve(self._request, self._key)
+        entry = result["result"]
+        try:
+            step = await self.hass.config_entries.options.async_init(
+                entry.entry_id, data={}
+            )
+        except Exception:
+            # The watch is paired all the same; the dialog ends and says where the tiles are.
+            _LOGGER.exception("The dialog for the tiles could not be opened")
+            return result
+        result["next_flow"] = (FlowType.OPTIONS_FLOW, step["flow_id"])
+        return result
 
     def _alive(self, desk: PairingDesk) -> bool:
         """The request is still here and still belongs to this dialog."""
@@ -228,7 +230,7 @@ class HuaweiWatchConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class HuaweiWatchOptionsFlow(OptionsFlow):
-    """Change the user and the tiles of a watch, and the settings of a tile."""
+    """Change the tiles of a watch, and the settings of a tile."""
 
     def __init__(self) -> None:
         self._tile: str | None = None
@@ -264,25 +266,55 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         return self.async_create_entry(data=dict(self.config_entry.options))
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The menu; with an empty list there is only the list to change."""
+        """The menu; with an empty list there is only the list to change. Right after pairing the
+        tiles come first (HuaweiWatchConfigFlow.async_on_create_entry)."""
+        if user_input is not None or self._takes_over():
+            return await self.async_step_first()
         if not self._tiles():
             return await self.async_step_tiles()
         return self.async_show_menu(step_id="init", menu_options=["tiles", "look"])
 
+    def _takes_over(self) -> bool:
+        """Whether the dialog that was made ready after pairing still waits; this one replaces it.
+        The frontend is told of that one but opens a new one (seen with 2026.12)."""
+        dialogs = self.hass.config_entries.options
+        entry_id = self.config_entry.entry_id
+        waiting = [
+            flow["flow_id"]
+            for flow in dialogs.async_progress_by_handler(entry_id)
+            if flow["step_id"] == "first"
+        ]
+        for flow_id in waiting:
+            dialogs.async_abort(flow_id)
+        return bool(waiting)
+
+    async def async_step_first(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Right after pairing: only the tiles."""
+        return await self._ask_tiles("first", user_input)
+
     async def async_step_tiles(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The user and the tiles again."""
-        entry = self.config_entry
+        """The tiles again."""
+        return await self._ask_tiles("tiles", user_input)
+
+    async def _ask_tiles(
+        self, step_id: str, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """The form with the list of tiles; its answer is saved."""
         if user_input is not None:
-            data = {**entry.data, CONF_USER_ID: user_input[CONF_USER_ID]}
-            self.hass.config_entries.async_update_entry(entry, data=data)
             # Only what he changed: what the watch did while this dialog was open stays.
             wanted = clean_ids(user_input[CONF_TILES])
             self._save(self._list.merged(self._shown, wanted))
             return self._closing()
-        shown = self._tiles()
-        schema = await watch_schema(self.hass, entry.data[CONF_USER_ID], shown)
-        self._shown = shown
-        return self.async_show_form(step_id="tiles", data_schema=schema)
+        self._shown = self._tiles()
+        entities = EntitySelector(
+            EntitySelectorConfig(domain=Devices.DOMAINS, multiple=True, reorder=True)
+        )
+        schema = {probatio.Optional(CONF_TILES, default=self._shown): entities}
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=probatio.Schema(schema),
+            description_placeholders={"watch": self.config_entry.title},
+        )
 
     async def async_step_look(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose the tile whose settings change."""

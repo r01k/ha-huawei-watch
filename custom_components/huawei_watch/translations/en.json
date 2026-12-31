@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Pair a watch",
-        "description": "Open HA Watch on your watch. While this dialog is open, the watch shows a 6-digit code. Enter it here, and keep the app open until your tiles appear.",
+        "description": "Open HA Watch on your watch. While this dialog is open, the watch shows a 6-digit code. Enter it here, and keep the app open until the code disappears.",
         "data": {
           "code": "Code"
         },
@@ -13,7 +13,7 @@
       },
       "reconfigure": {
         "title": "Pair {watch} again",
-        "description": "Open HA Watch on your watch. While this dialog is open, the watch shows a 6-digit code. Enter it here, and keep the app open until your tiles appear.\n\nYour tiles and user stay the same. If the watch still shows its tiles, unpair it in the watch app's settings first.",
+        "description": "Open HA Watch on your watch. While this dialog is open, the watch shows a 6-digit code. Enter it here, and keep the app open until your tiles appear.\n\nYour tiles stay the same, and the watch will be linked to your user. If the watch still shows its tiles, unpair it in the watch app's settings first.",
         "data": {
           "code": "Code"
         },
@@ -31,21 +31,9 @@
       },
       "again": {
         "title": "Pair again",
-        "description": "The watch keeps its tiles and user. It gets a new key, and the old one stops working immediately.",
+        "description": "The watch keeps its tiles and will be linked to your user. It gets a new key, and the old one stops working immediately.",
         "data": {
           "watch": "Watch"
-        }
-      },
-      "setup": {
-        "title": "Set up the watch",
-        "description": "{watch} wants to pair. Choose the user it acts as and the entities it shows. Keep HA Watch open on the watch until your tiles appear.",
-        "data": {
-          "user_id": "User",
-          "tiles": "Tiles"
-        },
-        "data_description": {
-          "user_id": "The watch can't do anything this user isn't allowed to do.",
-          "tiles": "The watch can see and control only these entities."
         }
       }
     },
@@ -55,6 +43,9 @@
     "abort": {
       "expired": "The watch stopped waiting to pair. Open HA Watch on the watch and try again.",
       "paired_again": "Your watch is paired again. Keep HA Watch open until your tiles appear."
+    },
+    "create_entry": {
+      "default": "Your watch is paired. Choose its tiles under Configure."
     }
   },
   "options": {
@@ -62,18 +53,26 @@
       "init": {
         "title": "Watch settings",
         "menu_options": {
-          "tiles": "User and tiles",
+          "tiles": "Choose tiles",
           "look": "Customize a tile"
         }
       },
-      "tiles": {
-        "title": "Watch settings",
+      "first": {
+        "title": "Choose tiles for {watch}",
+        "description": "Your watch is paired, so you can take your time. Choose the entities to show on it. You can change them later under Configure.",
         "data": {
-          "user_id": "User",
           "tiles": "Tiles"
         },
         "data_description": {
-          "user_id": "The watch can't do anything this user isn't allowed to do.",
+          "tiles": "The watch can see and control only these entities."
+        }
+      },
+      "tiles": {
+        "title": "Choose tiles for {watch}",
+        "data": {
+          "tiles": "Tiles"
+        },
+        "data_description": {
           "tiles": "The watch can see and control only these entities. You can also reorder and remove them on the watch."
         }
       },
