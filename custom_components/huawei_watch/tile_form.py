@@ -30,7 +30,7 @@ from .looks import COLORS, NAME_LENGTH, Looks
 from .tile_list import MAX_PAGES, PAGE_TILES, Tile, TileList
 
 # The field that asks for the other form.
-SWITCH: Final = "switch"
+MENU: Final = "menu"
 
 
 class FrontendSelector(Selector):
@@ -92,13 +92,11 @@ class TileForm:
         self.shown = shown
         self._tiles = shown.pages if pages is None else pages
 
-    @staticmethod
-    def _links() -> dict[Any, Any]:
-        """The way to the other form, and what makes a button of it (pages.js)."""
-        return {
-            probatio.Optional(SWITCH): BooleanSelector(),
-            probatio.Optional("link"): FrontendSelector("huawei_watch_pages"),
-        }
+    @classmethod
+    def _links(cls) -> dict[Any, Any]:
+        """What links the lists and puts the way to the other form into a menu (pages.js)."""
+        pages = FrontendSelector("huawei_watch_pages", {"is_yaml": cls.STEP == "yaml"})
+        return {probatio.Optional(MENU): pages}
 
     def left(self, sent: dict[str, Any]) -> list[list[Tile]]:
         """The tiles as they were sent, for the other form. Mistakes go along: it names them."""
@@ -316,10 +314,10 @@ class TileYaml(TileForm):
     BOOL = "tag:yaml.org,2002:bool"
 
     def schema(self, sent: dict[str, Any] | None = None) -> probatio.Schema:
-        """The text in the editor of templates: that of YAML hides mistakes (it sends the last
-        text without one)."""
+        """The text in Home Assistant's YAML editor (pages.js). The selector with that editor
+        hides mistakes: it sends the last text without one."""
         text = self._text() if sent is None else sent.get(self.FIELD, "")
-        editor = FrontendSelector("template", {"preview": False})
+        editor = FrontendSelector("huawei_watch_yaml")
         key = probatio.Optional(self.FIELD, description={"suggested_value": text})
         return probatio.Schema({key: editor, **self._links()})
 

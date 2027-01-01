@@ -7,6 +7,7 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
@@ -22,6 +23,7 @@ from .watch import Watch
 
 type HuaweiWatchConfigEntry = ConfigEntry[Watch]
 
+PLATFORMS = [Platform.SENSOR]
 DATA_SHAPES: HassKey[IconShapes] = HassKey(f"{DOMAIN}_shapes")
 # What the dialog of the tiles needs beyond the forms of Home Assistant.
 PAGES_FILE = Path(__file__).parent / "pages.js"
@@ -64,9 +66,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HuaweiWatchConfigEntry) 
         hass.config_entries.async_update_entry(entry, options=tiles.renamed(old, new))
 
     entry.async_on_unload(hass.bus.async_listen(EVENT_ENTITY_REGISTRY_UPDATED, renamed))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HuaweiWatchConfigEntry) -> bool:
-    """Nothing is held that Home Assistant does not release itself."""
-    return True
+    """Take the sensor away. Home Assistant releases everything else itself."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

@@ -40,7 +40,7 @@ from .const import (
 )
 from .devices import Devices
 from .pairing import PairingDesk, PairRequest
-from .tile_form import SWITCH, TileForm, TileLists, TileProblem, TileYaml
+from .tile_form import MENU, TileForm, TileLists, TileProblem, TileYaml
 from .tile_list import TileList
 from .watch import hash_key
 
@@ -294,7 +294,7 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
             self._form = kind(self.hass, self._list)
             return self._show(self._form)
         try:
-            if user_input.get(SWITCH):
+            if user_input.get(MENU):
                 pages = self._form.left(user_input)
                 other = TileYaml if kind is TileLists else TileLists
                 self._form = other(self.hass, self._form.shown, pages)

@@ -145,8 +145,9 @@ Open the entry and choose Configure. It shows a list for each page of the watch.
 handle to move it, also to another page. A page holds 1 to 7 tiles. There is always one empty page at
 the end for starting a new one, up to 6 pages. Settings is always on a page of its own after them.
 
-To edit everything at once as text, choose "Edit in YAML". "Edit in visual editor" brings you back to
-the lists. Your changes go along both ways, and nothing is saved until you choose Submit.
+To edit everything at once as text, open the three-dot menu at the top right and choose "Edit in
+YAML". "Edit in visual editor" in the same menu brings you back to the lists. Your changes go along
+both ways, and nothing is saved until you choose Submit.
 
 Renamed entities keep their tiles. The watch can see and control only the entities on this list.
 
@@ -179,8 +180,8 @@ Your own pages, tiles without a name, and the page for Settings need a later ver
 Until then, the watch shows the same tiles in the same order, 7 per page, with their names and with
 Settings right after the last tile. It then shows at most 41 tiles instead of 42.
 
-If you can't drag a tile to another page after an update, or if "Edit in YAML" is a switch instead of
-a button, reload the page in your browser. The switch works, too: turn it on and choose Submit.
+If the three-dot menu is missing after an update, or you can't drag a tile to another page, reload
+the page in your browser.
 
 You can also edit this list in the watch app's settings, with "Arrange tiles", "Ask first" and
 "Remove a tile". Requires watch app 1.3.0 or later. This only changes the list, never the entity. You
@@ -190,6 +191,13 @@ kept.
 A tile uses its entity's icon from Home Assistant. To change it, open the entity's settings in Home
 Assistant. Only Material Design Icons (mdi:) are supported; with any other icon, the tile shows a
 default one. Watch app versions 1.2.0 and earlier ignore colors and use their own icons.
+
+## Last seen
+
+The watch's device page shows when the app last contacted Home Assistant, under Diagnostic. While the
+app is open, the time updates at most once a minute. It stays after you close the app, restart Home
+Assistant or unpair the watch. After pairing a new watch or installing this update, it shows
+"Unknown" until the app next connects.
 
 ## Security
 

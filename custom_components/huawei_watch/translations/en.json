@@ -65,16 +65,11 @@
           "page_3": "Page 3",
           "page_4": "Page 4",
           "page_5": "Page 5",
-          "page_6": "Page 6",
-          "switch": "Edit in YAML"
+          "page_6": "Page 6"
         }
       },
       "yaml": {
-        "title": "Tiles for {watch}",
-        "data": {
-          "yaml": "Tiles in YAML",
-          "switch": "Edit in visual editor"
-        }
+        "title": "Tiles for {watch}"
       }
     },
     "error": {
@@ -100,6 +95,13 @@
       "cannot_ask_line": "Line {line}: {tile} has its own screen on the watch, so remove ask_first.",
       "full_page_line": "Line {line}: a page holds up to 7 tiles. Move one to another page.",
       "too_many_pages_line": "Line {line}: the watch shows up to 6 pages. Move these tiles to other pages or remove them."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_seen": {
+        "name": "Last seen"
+      }
     }
   },
   "selector": {

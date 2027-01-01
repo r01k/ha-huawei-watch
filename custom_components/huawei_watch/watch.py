@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 import hashlib
 import json
 import logging
@@ -33,6 +34,24 @@ class Watch:
         self._hass = hass
         self._entry = entry
         self._rows = RowMaker(hass, self._list, shapes)
+        self._listener: Callable[[], None] | None = None
+
+    def listen(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call the listener at every request. Returns what ends that."""
+        self._listener = listener
+        return self._stop_listening
+
+    def _stop_listening(self) -> None:
+        self._listener = None
+
+    def _tell(self) -> None:
+        """Say that a request came. Whatever goes wrong there, the watch gets its answer."""
+        if self._listener is None:
+            return
+        try:
+            self._listener()
+        except Exception:
+            _LOGGER.exception("The time of a watch's request could not be noted")
 
     def _list(self) -> TileList:
         """The list with all that is stored for its tiles, read at every question."""
@@ -45,6 +64,7 @@ class Watch:
 
     async def handle(self, body: dict[str, Any]) -> Answer:
         """Answer one request of the watch: (HTTP status, JSON object)."""
+        self._tell()
         kind = body.get("type")
         # Newer watch apps say what they can show: see RowMaker.tiles.
         ha = body.get("ha")
