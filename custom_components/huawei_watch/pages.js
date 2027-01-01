@@ -19,15 +19,17 @@ function change(field, value) {
   field.dispatchEvent(new CustomEvent('value-changed', init));
 }
 
-// Links the lists of the pages, so that a tile can be dragged from one page to another, and has the
-// menu that leads to the YAML and back.
+// Links the lists of the pages, so that a tile can be dragged from one page to another, also to a
+// full one, and has the menu that leads to the YAML and back.
 class TilePages extends HTMLElement {
   connectedCallback() {
     this.form = this.getRootNode().host?.getRootNode();
     this.onAdded = event => this.added(event);
     this.onRemoved = event => this.removed(event);
+    this.onChanged = event => this.changed(event);
     this.form?.addEventListener('item-added', this.onAdded);
     this.form?.addEventListener('item-removed', this.onRemoved);
+    this.form?.addEventListener('value-changed', this.onChanged, true);
     this.timer = setInterval(() => this.link(), 200);
     requestAnimationFrame(() => this.addMenu());
   }
@@ -38,14 +40,26 @@ class TilePages extends HTMLElement {
     this.dialog?.style.removeProperty('--dialog-content-padding');
     this.form?.removeEventListener('item-added', this.onAdded);
     this.form?.removeEventListener('item-removed', this.onRemoved);
+    this.form?.removeEventListener('value-changed', this.onChanged, true);
+  }
+
+  // How many tiles fit on a page. Without it, from an older version, no page is ever full.
+  get limit() {
+    return this.selector?.[TYPE]?.page_tiles ?? Infinity;
+  }
+
+  // The lists that are there by now, one for each page.
+  get lists() {
+    const fields = [...this.form?.querySelectorAll?.('ha-selector') || []];
+    const lists = fields.map(field => field.shadowRoot?.querySelector('ha-selector-object'));
+    return lists.filter(Boolean);
   }
 
   // Puts every list that is there by now into one group, unless it is in one already.
   link() {
     this.addMenu();
-    for (const field of this.form?.querySelectorAll?.('ha-selector') || []) {
-      const list = field.shadowRoot?.querySelector('ha-selector-object');
-      const sortable = list?.shadowRoot?.querySelector('ha-sortable');
+    for (const list of this.lists) {
+      const sortable = list.shadowRoot?.querySelector('ha-sortable');
       if (!sortable?.group && typeof sortable?._sortable?.option === 'function') {
         sortable.group = GROUP;
         sortable._sortable.option('group', GROUP);
@@ -109,14 +123,85 @@ class TilePages extends HTMLElement {
   removed(event) {
     const source = this.listOf(event);
     const { list, index } = this.target || {};
-    const tile = source?.value?.[event.detail?.index];
+    const place = event.detail?.index;
+    const tile = source?.value?.[place];
     this.target = null;
     if (tile && list && list !== source) {
-      const tiles = [...(list.value || [])];
-      tiles.splice(index, 0, tile);
-      change(source, source.value.filter(other => other !== tile));
-      change(list, tiles);
+      const lists = this.lists;
+      const pages = this.pagesOf(lists);
+      pages[lists.indexOf(source)].splice(place, 1);
+      this.put(tile, pages, lists.indexOf(list), index);
+      this.save(lists, pages);
     }
+  }
+
+  // A tile that "Add" puts on a full page makes room there, too. Where there is none, Home
+  // Assistant goes on as usual and the tiles can't be saved.
+  changed(event) {
+    const list = this.listOf(event);
+    const count = list?.value?.length;
+    const value = event.detail?.value;
+    if (!(count >= this.limit) || value?.length !== count + 1) {
+      return;
+    }
+    const lists = this.lists;
+    const pages = this.pagesOf(lists);
+    const number = lists.indexOf(list);
+    this.put(value[count], pages, number, count);
+    if (pages[number].length <= this.limit) {
+      event.stopPropagation();
+      this.save(lists, pages);
+    }
+  }
+
+  pagesOf(lists) {
+    return lists.map(list => [...(list.value || [])]);
+  }
+
+  save(lists, pages) {
+    lists.forEach((list, number) => {
+      const old = list.value || [];
+      const tiles = pages[number];
+      if (tiles.length !== old.length || tiles.some((tile, place) => tile !== old[place])) {
+        change(list, tiles);
+      }
+    });
+  }
+
+  // Puts a tile on a page. A full page makes room first, so the tile stays where it was put.
+  put(tile, pages, number, index) {
+    let place = index;
+    while (pages[number].length >= this.limit) {
+      if (this.pushOn(pages, number)) {
+        continue;
+      }
+      if (!this.pushBack(pages, number)) {
+        break;
+      }
+      place -= 1;
+    }
+    pages[number].splice(Math.max(place, 0), 0, tile);
+  }
+
+  // The last tile goes to the top of the next page, and so on up to the first page with room.
+  pushOn(pages, number) {
+    const room = pages.findIndex((page, other) => other > number && page.length < this.limit);
+    for (let other = room; other > number; other -= 1) {
+      pages[other].unshift(pages[other - 1].pop());
+    }
+    return room > number;
+  }
+
+  // The first tile goes to the end of the page before, and so on back to the first one with room.
+  pushBack(pages, number) {
+    const room = pages.findLastIndex((page, other) => other < number && page.length < this.limit);
+    if (room < 0) {
+      return false;
+    }
+    for (let other = room; other < number; other += 1) {
+      pages[other].push(pages[other + 1].shift());
+    }
+    return true;
   }
 }
 

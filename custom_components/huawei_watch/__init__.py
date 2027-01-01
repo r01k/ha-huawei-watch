@@ -71,5 +71,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: HuaweiWatchConfigEntry) 
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HuaweiWatchConfigEntry) -> bool:
-    """Take the sensor away. Home Assistant releases everything else itself."""
+    """Take the sensors away. Home Assistant releases everything else itself."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

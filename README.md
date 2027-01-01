@@ -144,6 +144,7 @@ have been deleted or deactivated. Tap Pair again on the watch and use Reconfigur
 Open the entry and choose Configure. It shows a list for each page of the watch. Drag a tile by its
 handle to move it, also to another page. A page holds 1 to 7 tiles. There is always one empty page at
 the end for starting a new one, up to 6 pages. Settings is always on a page of its own after them.
+When you drag or add a tile to a full page, the last tile on that page moves to the next one.
 
 To edit everything at once as text, open the three-dot menu at the top right and choose "Edit in
 YAML". "Edit in visual editor" in the same menu brings you back to the lists. Your changes go along
@@ -198,6 +199,12 @@ The watch's device page shows when the app last contacted Home Assistant, under 
 app is open, the time updates at most once a minute. It stays after you close the app, restart Home
 Assistant or unpair the watch. After pairing a new watch or installing this update, it shows
 "Unknown" until the app next connects.
+
+## App version
+
+The watch's device page also shows the version of the watch app, under Diagnostic. It updates when
+the app connects after an update. Older watch apps don't send their version, so it shows "Unknown"
+for them.
 
 ## Security
 

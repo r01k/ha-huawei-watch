@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "sensor": {
+      "app_version": {
+        "default": "mdi:package-up"
+      }
+    }
+  }
+}

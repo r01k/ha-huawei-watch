@@ -95,7 +95,8 @@ class TileForm:
     @classmethod
     def _links(cls) -> dict[Any, Any]:
         """What links the lists and puts the way to the other form into a menu (pages.js)."""
-        pages = FrontendSelector("huawei_watch_pages", {"is_yaml": cls.STEP == "yaml"})
+        config = {"is_yaml": cls.STEP == "yaml", "page_tiles": PAGE_TILES}
+        pages = FrontendSelector("huawei_watch_pages", config)
         return {probatio.Optional(MENU): pages}
 
     def left(self, sent: dict[str, Any]) -> list[list[Tile]]:

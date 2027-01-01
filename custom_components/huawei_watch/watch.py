@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 import hashlib
 import json
 import logging
@@ -20,6 +21,8 @@ from .tile_list import TileList
 _LOGGER = logging.getLogger(__name__)
 
 Answer = tuple[int, dict[str, Any]]
+# Gets the body of a request.
+Listener = Callable[[dict[str, Any]], None]
 
 
 def hash_key(key: str) -> str:
@@ -34,24 +37,20 @@ class Watch:
         self._hass = hass
         self._entry = entry
         self._rows = RowMaker(hass, self._list, shapes)
-        self._listener: Callable[[], None] | None = None
+        self._listeners: list[Listener] = []
 
-    def listen(self, listener: Callable[[], None]) -> Callable[[], None]:
+    def listen(self, listener: Listener) -> Callable[[], None]:
         """Call the listener at every request. Returns what ends that."""
-        self._listener = listener
-        return self._stop_listening
+        self._listeners.append(listener)
+        return partial(self._listeners.remove, listener)
 
-    def _stop_listening(self) -> None:
-        self._listener = None
-
-    def _tell(self) -> None:
+    def _tell(self, body: dict[str, Any]) -> None:
         """Say that a request came. Whatever goes wrong there, the watch gets its answer."""
-        if self._listener is None:
-            return
-        try:
-            self._listener()
-        except Exception:
-            _LOGGER.exception("The time of a watch's request could not be noted")
+        for listener in tuple(self._listeners):
+            try:
+                listener(body)
+            except Exception:
+                _LOGGER.exception("A sensor of a watch could not take in its request")
 
     def _list(self) -> TileList:
         """The list with all that is stored for its tiles, read at every question."""
@@ -64,7 +63,7 @@ class Watch:
 
     async def handle(self, body: dict[str, Any]) -> Answer:
         """Answer one request of the watch: (HTTP status, JSON object)."""
-        self._tell()
+        self._tell(body)
         kind = body.get("type")
         # Newer watch apps say what they can show: see RowMaker.tiles.
         ha = body.get("ha")

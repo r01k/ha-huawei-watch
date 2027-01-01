@@ -101,6 +101,9 @@
     "sensor": {
       "last_seen": {
         "name": "Last seen"
+      },
+      "app_version": {
+        "name": "App version"
       }
     }
   },
