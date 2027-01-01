@@ -34,7 +34,6 @@ class Device:
         "weather",
         "person",
         "device_tracker",
-        "media_player",
         "update",
     )
     # What the watch may call: service -> data fields.

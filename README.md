@@ -134,6 +134,8 @@ have been deleted or deactivated. Tap Pair again on the watch and use Reconfigur
   screen on the watch; awnings, blinds, curtains, shades, shutters and windows move on a tap.
 - Covers that can only tilt can be tilted open and closed. For covers that also move up and down,
   you can only set the position. Requires watch app 1.3.0-beta.11 or later.
+- Media players have their own screen with the buttons Home Assistant shows for them: play, pause,
+  previous, next, volume and power. Cover art isn't shown. Requires watch app 1.3.0-beta.20 or later.
 - You can set a timer's duration on its screen. Requires watch app 1.3.0 or later.
 - Detail screens show a timer's duration, when a script last ran, a thermostat's temperature unit
   and a select's options. Very long option lists are cut off, keeping the current one, and the watch

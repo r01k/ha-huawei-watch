@@ -15,6 +15,7 @@ from .climate import Climate
 from .cover import Cover
 from .device import Device
 from .lock import Lock
+from .media_player import MediaPlayer
 from .number import NumberDevice
 from .press import Press, Scene, Script
 from .sensor import BinarySensor, Sensor
@@ -41,6 +42,7 @@ class Devices:
         Timer,
         NumberDevice,
         Choice,
+        MediaPlayer,
         Sensor,
         BinarySensor,
         Device,
