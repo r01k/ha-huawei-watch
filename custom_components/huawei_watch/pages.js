@@ -1,5 +1,5 @@
 // Links the lists of the pages in the dialog of the tiles, so that a tile can be dragged from one
-// page to another, and keeps the default out of an emptied name field. Home Assistant loads this
+// page to another, and makes a button of the switch to YAML. Home Assistant loads this
 // file with every page of its own. It only does something while that dialog is open, and nothing
 // at all where it doesn't find what it expects.
 const NAME = 'ha-selector-huawei_watch_pages';
@@ -10,22 +10,22 @@ class TilePages extends HTMLElement {
     this.form = this.getRootNode().host?.getRootNode();
     this.onAdded = event => this.added(event);
     this.onRemoved = event => this.removed(event);
-    this.onTile = event => this.opened(event.detail?.dialogParams);
-    this.form?.addEventListener('show-dialog', this.onTile);
     this.form?.addEventListener('item-added', this.onAdded);
     this.form?.addEventListener('item-removed', this.onRemoved);
     this.timer = setInterval(() => this.link(), 200);
+    requestAnimationFrame(() => this.addButton());
   }
 
   disconnectedCallback() {
     clearInterval(this.timer);
-    this.form?.removeEventListener('show-dialog', this.onTile);
+    this.button?.remove();
     this.form?.removeEventListener('item-added', this.onAdded);
     this.form?.removeEventListener('item-removed', this.onRemoved);
   }
 
   // Puts every list that is there by now into one group, unless it is in one already.
   link() {
+    this.addButton();
     for (const field of this.form?.querySelectorAll?.('ha-selector') || []) {
       const list = field.shadowRoot?.querySelector('ha-selector-object');
       const sortable = list?.shadowRoot?.querySelector('ha-sortable');
@@ -36,12 +36,26 @@ class TilePages extends HTMLElement {
     }
   }
 
-  // The dialog of a tile has its values by now. Home Assistant would go on showing the default in
-  // gray in an empty field, but there it means no name.
-  opened(params) {
-    if (Array.isArray(params?.schema)) {
-      params.schema = params.schema.map(({ default: _, ...field }) => field);
+  // Makes a button of the switch to the other form, where Home Assistant's card editor has it.
+  addButton() {
+    const fields = [...(this.form?.querySelectorAll?.('ha-selector') || [])];
+    const toggle = fields.find(field => field.name === 'switch');
+    const step = this.form?.host?.getRootNode().host;
+    const footer = step?.getRootNode().querySelector?.('ha-dialog-footer');
+    if (this.button || !toggle || !footer || typeof step.submit !== 'function') {
+      return;
     }
+    this.button = document.createElement('ha-button');
+    this.button.slot = 'secondaryAction';
+    this.button.appearance = 'plain';
+    this.button.style.marginInlineEnd = 'auto';
+    this.button.textContent = toggle.label;
+    this.button.addEventListener('click', () => {
+      this.change(toggle, true);
+      step.submit();
+    });
+    footer.append(this.button);
+    toggle.style.display = 'none';
   }
 
   listOf(event) {

@@ -29,8 +29,8 @@ from .devices import Devices
 from .looks import COLORS, NAME_LENGTH, Looks
 from .tile_list import MAX_PAGES, PAGE_TILES, Tile, TileList
 
-# What stands in the name field for the name from Home Assistant.
-DEFAULT_NAME: Final = "<Default>"
+# The field that asks for the other form.
+SWITCH: Final = "switch"
 
 
 class FrontendSelector(Selector):
@@ -80,11 +80,36 @@ class TileProblem(Exception):
 
 
 class TileForm:
-    """One way to edit the tiles. `shown` is the list that the open dialog started with."""
+    """One way to edit the tiles. `shown` is the list that the open dialog started with, and
+    `pages` are the tiles as they were left in the other form."""
 
-    def __init__(self, hass: HomeAssistant, shown: TileList) -> None:
+    STEP: ClassVar[str]
+
+    def __init__(
+        self, hass: HomeAssistant, shown: TileList, pages: list[list[Tile]] | None = None
+    ) -> None:
         self._hass = hass
         self.shown = shown
+        self._tiles = shown.pages if pages is None else pages
+
+    @staticmethod
+    def _links() -> dict[Any, Any]:
+        """The way to the other form, and what makes a button of it (pages.js)."""
+        return {
+            probatio.Optional(SWITCH): BooleanSelector(),
+            probatio.Optional("link"): FrontendSelector("huawei_watch_pages"),
+        }
+
+    def left(self, sent: dict[str, Any]) -> list[list[Tile]]:
+        """The tiles as they were sent, for the other form. Mistakes go along: it names them."""
+        return self._tiles_of(self._used(sent))
+
+    def _used(self, sent: dict[str, Any]) -> list[Page]:
+        return [page for page in self._pages(sent) if page.entries]
+
+    @staticmethod
+    def _tiles_of(pages: list[Page]) -> list[list[Tile]]:
+        return [[entry.tile for entry in page.entries] for page in pages]
 
     def schema(self, sent: dict[str, Any] | None = None) -> probatio.Schema:
         """The form: with the list, or with what was sent and couldn't be saved."""
@@ -92,9 +117,10 @@ class TileForm:
 
     def read(self, sent: dict[str, Any]) -> list[list[Tile]]:
         """The tiles of every page as they were sent. Raises TileProblem."""
-        pages = [page for page in self._pages(sent) if page.entries]
-        self._check(pages)
-        return [[entry.tile for entry in page.entries] for page in pages]
+        pages = self._used(sent)
+        self._check_tiles(pages)
+        self._check_sizes(pages)
+        return self._tiles_of(pages)
 
     def _pages(self, sent: dict[str, Any]) -> list[Page]:
         raise NotImplementedError
@@ -106,20 +132,20 @@ class TileForm:
     def _refuse_page(self, key: str, page: Page) -> NoReturn:
         raise NotImplementedError
 
-    def _check(self, pages: list[Page]) -> None:
+    def _check_tiles(self, pages: list[Page]) -> None:
         seen: set[str] = set()
         for page in pages:
             for entry in page.entries:
                 self._check_entity(page, entry, seen)
                 self._check_settings(page, entry)
                 seen.add(entry.tile.entity_id)
+
+    def _check_sizes(self, pages: list[Page]) -> None:
         for number, page in enumerate(pages, 1):
             if number > MAX_PAGES:
                 self._refuse_page("too_many_pages", page)
             if len(page.entries) > PAGE_TILES:
                 self._refuse_page("full_page", page)
-            if number == MAX_PAGES and len(page.entries) == PAGE_TILES:
-                self._refuse_page("full_last_page", page)
 
     def _check_entity(self, page: Page, entry: Entry, seen: set[str]) -> None:
         entity_id = entry.tile.entity_id
@@ -145,19 +171,17 @@ class TileForm:
             if not Devices.of(self._hass, tile.entity_id, {}).can_ask:
                 self._refuse("cannot_ask", page, entry, "ask_first")
 
-    @staticmethod
-    def _name(text: str) -> str | None:
-        """A name as it was typed: None for the one from Home Assistant, '' for no name."""
-        name = Looks.printable(text)
-        return None if name.lower() == DEFAULT_NAME.lower() else name
-
 
 class TileLists(TileForm):
     """A list for each page."""
 
-    def __init__(self, hass: HomeAssistant, shown: TileList) -> None:
-        super().__init__(hass, shown)
-        pages = shown.pages
+    STEP = "tiles"
+
+    def __init__(
+        self, hass: HomeAssistant, shown: TileList, pages: list[list[Tile]] | None = None
+    ) -> None:
+        super().__init__(hass, shown, pages)
+        pages = self._tiles
         # A list from before there were pages can be longer than the watch shows.
         rest = [tile for page in pages[MAX_PAGES - 1 :] for tile in page]
         self._tiles = [*pages[: MAX_PAGES - 1], rest] if rest else pages
@@ -172,8 +196,7 @@ class TileLists(TileForm):
             key = self._field(number)
             description = {"suggested_value": rows.get(key, [])}
             fields[probatio.Optional(key, description=description)] = self._selector()
-        fields[probatio.Optional("link")] = FrontendSelector("huawei_watch_pages")
-        return probatio.Schema(fields)
+        return probatio.Schema({**fields, **self._links()})
 
     @staticmethod
     def _field(number: int) -> str:
@@ -184,7 +207,8 @@ class TileLists(TileForm):
         entities = EntitySelector(EntitySelectorConfig(domain=Devices.DOMAINS))
         fields = {
             "entity": {**entities.serialize(), "required": True},
-            "name": {**TextSelector().serialize(), "default": DEFAULT_NAME},
+            "name": TextSelector().serialize(),
+            "show_name": {**BooleanSelector().serialize(), "default": True},
             "color": FrontendSelector("ui_color").serialize(),
             "ask_first": BooleanSelector().serialize(),
             # Never seen in the dialog of a tile: it is the second line of its row.
@@ -210,7 +234,8 @@ class TileLists(TileForm):
     def _row(tile: Tile, places: dict[str, str]) -> dict[str, Any]:
         row: dict[str, Any] = {
             "entity": tile.entity_id,
-            "name": DEFAULT_NAME if tile.name is None else tile.name,
+            "name": tile.name,
+            "show_name": tile.is_named,
             "ask_first": tile.is_asking,
         }
         if tile.color:
@@ -223,7 +248,7 @@ class TileLists(TileForm):
     def _places(self) -> dict[str, str]:
         """The area of every tile. Those without one that have the same name are told apart by
         their device or, without one, by their kind."""
-        ids = self.shown.ids
+        ids = [tile.entity_id for page in self._tiles for tile in page]
         areas = {entity_id: self._area(entity_id) for entity_id in ids}
         names = Counter(self._ha_name(entity_id) for entity_id in ids)
         for entity_id, area in areas.items():
@@ -266,9 +291,10 @@ class TileLists(TileForm):
         return Entry(
             Tile(
                 row.get("entity") or "",
-                self._name(row.get("name") or ""),
+                Looks.printable(row.get("name")),
                 row.get("color") or "",
                 bool(row.get("ask_first")),
+                row.get("show_name") is not False,
             )
         )
 
@@ -283,8 +309,9 @@ class TileLists(TileForm):
 class TileYaml(TileForm):
     """All tiles as YAML: a list of pages with their tiles."""
 
+    STEP = "yaml"
     FIELD = "yaml"
-    SETTINGS = ("entity", "name", "color", "ask_first")
+    SETTINGS = ("entity", "name", "show_name", "color", "ask_first")
     NULL = "tag:yaml.org,2002:null"
     BOOL = "tag:yaml.org,2002:bool"
 
@@ -294,19 +321,19 @@ class TileYaml(TileForm):
         text = self._text() if sent is None else sent.get(self.FIELD, "")
         editor = FrontendSelector("template", {"preview": False})
         key = probatio.Optional(self.FIELD, description={"suggested_value": text})
-        return probatio.Schema({key: editor})
+        return probatio.Schema({key: editor, **self._links()})
 
     def _text(self) -> str:
-        pages = self.shown.pages
-        if not pages:
+        if not self._tiles:
             return "[]\n"
-        return "\n".join(self._page_text(number, page) for number, page in enumerate(pages, 1))
+        pages = enumerate(self._tiles, 1)
+        return "\n".join(self._page_text(number, page) for number, page in pages)
 
     def _page_text(self, number: int, page: list[Tile]) -> str:
         lines = [f"- page: # {number}"]
         for tile in page:
             text = yaml.safe_dump(self._settings(tile), sort_keys=False, allow_unicode=True)
-            first, *others = text.replace("name: ''", 'name: ""').splitlines()
+            first, *others = text.splitlines()
             lines.append(f"  - {first}")
             lines.extend(f"    {line}" for line in others)
         return "\n".join(lines) + "\n"
@@ -314,8 +341,10 @@ class TileYaml(TileForm):
     @staticmethod
     def _settings(tile: Tile) -> dict[str, Any]:
         settings: dict[str, Any] = {"entity": tile.entity_id}
-        if tile.name is not None:
+        if tile.name:
             settings["name"] = tile.name
+        if not tile.is_named:
+            settings["show_name"] = False
         if tile.color:
             settings["color"] = tile.color
         if tile.is_asking:
@@ -327,6 +356,11 @@ class TileYaml(TileForm):
         if root is None:
             raise self._problem("empty")
         return [self._page(number, item) for number, item in enumerate(self._items(root), 1)]
+
+    def left(self, sent: dict[str, Any]) -> list[list[Tile]]:
+        """Only what the lists can show, too: here a mistake has a line."""
+        self._check_tiles(self._used(sent))
+        return super().left(sent)
 
     def _parsed(self, text: str) -> yaml.Node | None:
         try:
@@ -377,18 +411,21 @@ class TileYaml(TileForm):
         texts = {key: value.value.strip() for key, value in values.items()}
         tile = Tile(
             texts.get("entity", ""),
-            self._name(texts["name"]) if "name" in texts else None,
+            Looks.printable(texts.get("name")),
             texts.get("color", "").lower(),
-            self._is_true(values.get("ask_first")),
+            self._is_true("ask_first", values, False),
+            # 1.3.0-beta.10 wrote an empty name for none.
+            self._is_true("show_name", values, texts.get("name") != ""),
         )
         return Entry(tile, lines)
 
-    def _is_true(self, node: yaml.Node | None) -> bool:
+    def _is_true(self, key: str, values: dict[str, yaml.Node], default: bool) -> bool:
+        node = values.get(key)
         if node is None:
-            return False
+            return default
         is_true = yaml.SafeLoader.bool_values.get(node.value.lower())
         if node.tag != self.BOOL or is_true is None:
-            raise self._problem("bad_value", line=self._line(node), tile="ask_first")
+            raise self._problem("bad_value", line=self._line(node), tile=key)
         return is_true
 
     def _refuse(self, key: str, page: Page, entry: Entry, setting: str) -> NoReturn:

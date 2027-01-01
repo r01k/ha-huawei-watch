@@ -50,13 +50,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Watch settings",
-        "menu_options": {
-          "tiles": "Edit tiles",
-          "yaml": "Edit tiles in YAML"
-        }
-      },
       "first": {
         "title": "Choose tiles for {watch}",
         "description": "Your watch is paired, so you can take your time. Choose the entities to show on it. You can change them later under Configure.",
@@ -72,16 +65,15 @@
           "page_3": "Page 3",
           "page_4": "Page 4",
           "page_5": "Page 5",
-          "page_6": "Page 6"
+          "page_6": "Page 6",
+          "switch": "Edit in YAML"
         }
       },
       "yaml": {
         "title": "Tiles for {watch}",
         "data": {
-          "yaml": "Tiles in YAML"
-        },
-        "data_description": {
-          "yaml": "Leave out `name` to use the name from Home Assistant, or set it to `\"\"` to show no name."
+          "yaml": "Tiles in YAML",
+          "switch": "Edit in visual editor"
         }
       }
     },
@@ -94,12 +86,11 @@
       "unknown_color": "The watch can't show the color of {tile}. Choose another one.",
       "cannot_ask": "{tile} has its own screen on the watch, so turn off Ask first.",
       "full_page": "A page holds up to 7 tiles. Move one to another page.",
-      "full_last_page": "Page 6 holds up to 6 tiles, because Settings is on it too. Move or remove one.",
       "empty": "The list is empty. To remove all tiles, enter [].",
       "bad_yaml": "Line {line}: this isn't valid YAML.",
       "no_page": "Line {line}: put the tiles in a list under `- page:`.",
       "bad_value": "Line {line}: {tile} can't have this value.",
-      "unknown_setting": "Line {line}: {tile} isn't a tile setting. Use entity, name, color, or ask_first.",
+      "unknown_setting": "Line {line}: {tile} isn't a tile setting. Use entity, name, show_name, color, or ask_first.",
       "no_entity_line": "Line {line}: every tile needs an entity.",
       "twice_line": "Line {line}: {tile} is already on the list.",
       "unknown_entity_line": "Line {line}: {tile} doesn't exist in Home Assistant.",
@@ -108,7 +99,6 @@
       "unknown_color_line": "Line {line}: {tile} isn't a tile color. Choose from red, pink, purple, deep-purple, indigo, blue, light-blue, cyan, teal, green, light-green, lime, yellow, amber, orange, deep-orange, brown, light-grey, grey, dark-grey, blue-grey, and white.",
       "cannot_ask_line": "Line {line}: {tile} has its own screen on the watch, so remove ask_first.",
       "full_page_line": "Line {line}: a page holds up to 7 tiles. Move one to another page.",
-      "full_last_page_line": "Line {line}: page 6 holds up to 6 tiles, because Settings is on it too. Move or remove one.",
       "too_many_pages_line": "Line {line}: the watch shows up to 6 pages. Move these tiles to other pages or remove them."
     }
   },
@@ -120,7 +110,10 @@
         },
         "name": {
           "name": "Name",
-          "description": "Clear the field to show no name."
+          "description": "Leave empty to use the default name."
+        },
+        "show_name": {
+          "name": "Show name"
         },
         "color": {
           "name": "Color"

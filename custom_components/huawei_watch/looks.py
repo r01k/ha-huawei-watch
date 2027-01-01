@@ -71,7 +71,7 @@ class Looks:
         name = cls.clean_name(raw.get("name"))
         if raw.get("unnamed") is True:
             fields["unnamed"] = True
-        elif name:
+        if name:
             fields["name"] = name
         color = raw.get("color")
         if isinstance(color, str) and color in COLORS:

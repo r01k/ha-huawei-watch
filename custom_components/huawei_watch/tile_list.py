@@ -9,25 +9,25 @@ from typing import Any, Final
 from .const import CONF_ASK, CONF_LOOKS, CONF_PAGES, CONF_TILES
 from .looks import Looks
 
-# What fits on one page of the watch, and its pages. Settings is one more tile on the last page.
+# What fits on one page of the watch, and its pages. Settings has one more page of its own.
 PAGE_TILES: Final = 7
 MAX_PAGES: Final = 6
 
 
 @dataclass(frozen=True)
 class Tile:
-    """One tile with all that is stored for it. The name is None for the one from Home Assistant
-    and '' for no name."""
+    """One tile with all that is stored for it. An empty name is the one from Home Assistant."""
 
     entity_id: str
-    name: str | None = None
+    name: str = ""
     color: str = ""
     is_asking: bool = False
+    is_named: bool = True
 
     @property
     def look(self) -> dict[str, Any]:
         """Its name and color as they are stored (Looks)."""
-        return {"name": self.name, "color": self.color, "unnamed": self.name == ""}
+        return {"name": self.name, "color": self.color, "unnamed": not self.is_named}
 
 
 class TileList:
@@ -75,8 +75,15 @@ class TileList:
         tiles = []
         for entity_id in self.ids:
             look = looks.of(entity_id)
-            name = "" if look.get("unnamed") else look.get("name")
-            tiles.append(Tile(entity_id, name, look.get("color", ""), entity_id in asking))
+            tiles.append(
+                Tile(
+                    entity_id,
+                    look.get("name", ""),
+                    look.get("color", ""),
+                    entity_id in asking,
+                    not look.get("unnamed"),
+                )
+            )
         pages = []
         for size in self.sizes or self._full(len(tiles)):
             pages.append(tiles[:size])

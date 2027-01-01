@@ -141,20 +141,19 @@ have been deleted or deactivated. Tap Pair again on the watch and use Reconfigur
 
 ## Change the tiles
 
-Open the entry and choose Configure. The menu has two entries, which change the same list (while the
-watch has no tiles, the list opens directly):
+Open the entry and choose Configure. It shows a list for each page of the watch. Drag a tile by its
+handle to move it, also to another page. A page holds 1 to 7 tiles. There is always one empty page at
+the end for starting a new one, up to 6 pages. Settings is always on a page of its own after them.
 
-- Edit tiles: a list for each page of the watch. Drag a tile by its handle to move it, also to
-  another page. A page holds 1 to 7 tiles. There is always one empty page at the end for starting a
-  new one, up to 6 pages. Settings is one more tile on the last page, so page 6 holds up to 6 tiles.
-- Edit tiles in YAML: everything at once, as text.
+To edit everything at once as text, choose "Edit in YAML". "Edit in visual editor" brings you back to
+the lists. Your changes go along both ways, and nothing is saved until you choose Submit.
 
 Renamed entities keep their tiles. The watch can see and control only the entities on this list.
 
 Each tile has these settings:
 
-- Name: up to 24 characters. `<Default>` stands for the name from Home Assistant. Clear the field to
-  show no name.
+- Name: up to 24 characters. Leave it empty to use the name from Home Assistant.
+- Show name: turn it off to show no name on the tile.
 - Color: shows while the entity is on or active. Off is always gray, and locks stay green or red. The
   watch uses lighter shades than Home Assistant, so that the text stays readable.
 - Ask first: requires confirmation before a tap does anything. Only for tiles that act on a tap.
@@ -171,15 +170,17 @@ In YAML it looks like this. Only `entity` is required:
     ask_first: true
 - page:
   - entity: light.garage
-    name: ""  # no name
+    show_name: false
 ```
 
 Comments aren't kept.
 
-Your own pages and tiles without a name need a later version of the watch app. Until then, the watch
-shows the same tiles in the same order, 7 per page, with their names.
+Your own pages, tiles without a name, and the page for Settings need a later version of the watch app.
+Until then, the watch shows the same tiles in the same order, 7 per page, with their names and with
+Settings right after the last tile. It then shows at most 41 tiles instead of 42.
 
-If you can't drag a tile to another page after an update, reload the page in your browser.
+If you can't drag a tile to another page after an update, or if "Edit in YAML" is a switch instead of
+a button, reload the page in your browser. The switch works, too: turn it on and choose Submit.
 
 You can also edit this list in the watch app's settings, with "Arrange tiles", "Ask first" and
 "Remove a tile". Requires watch app 1.3.0 or later. This only changes the list, never the entity. You

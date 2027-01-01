@@ -40,7 +40,7 @@ from .const import (
 )
 from .devices import Devices
 from .pairing import PairingDesk, PairRequest
-from .tile_form import TileForm, TileLists, TileProblem, TileYaml
+from .tile_form import SWITCH, TileForm, TileLists, TileProblem, TileYaml
 from .tile_list import TileList
 from .watch import hash_key
 
@@ -243,13 +243,11 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
         return self.async_create_entry(data=options)
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """The menu; with an empty list there is only the list to change. Right after pairing the
-        tiles come first (HuaweiWatchConfigFlow.async_on_create_entry)."""
+        """The tiles; right after pairing many at once
+        (HuaweiWatchConfigFlow.async_on_create_entry)."""
         if user_input is not None or self._takes_over():
             return await self.async_step_first()
-        if not self._list.ids:
-            return await self.async_step_tiles()
-        return self.async_show_menu(step_id="init", menu_options=["tiles", "yaml"])
+        return await self.async_step_tiles()
 
     def _takes_over(self) -> bool:
         """Whether the dialog that was made ready after pairing still waits; this one replaces it.
@@ -284,32 +282,40 @@ class HuaweiWatchOptionsFlow(OptionsFlow):
 
     async def async_step_tiles(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The tiles as a list for each page."""
-        return self._edit("tiles", TileLists, user_input)
+        return self._edit(TileLists, user_input)
 
     async def async_step_yaml(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The tiles as YAML."""
-        return self._edit("yaml", TileYaml, user_input)
+        return self._edit(TileYaml, user_input)
 
-    def _edit(
-        self, step_id: str, kind: type[TileForm], user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
+    def _edit(self, kind: type[TileForm], user_input: dict[str, Any] | None) -> ConfigFlowResult:
         """One of the two forms. What can't be saved stays in it, with the reason."""
-        errors: dict[str, str] = {}
-        # The frontend shows an error only when all that its text names is there.
-        places = {"watch": self.config_entry.title, "tile": "", "line": ""}
         if self._form is None or user_input is None:
             self._form = kind(self.hass, self._list)
-            user_input = None
-        else:
-            try:
-                pages = self._form.read(user_input)
-                return self._save(self._list.edited(self._form.shown, pages))
-            except TileProblem as problem:
-                errors[problem.form_field] = problem.key
-                places.update(problem.places)
+            return self._show(self._form)
+        try:
+            if user_input.get(SWITCH):
+                pages = self._form.left(user_input)
+                other = TileYaml if kind is TileLists else TileLists
+                self._form = other(self.hass, self._form.shown, pages)
+                return self._show(self._form)
+            pages = self._form.read(user_input)
+            return self._save(self._list.edited(self._form.shown, pages))
+        except TileProblem as problem:
+            return self._show(self._form, user_input, problem)
+
+    def _show(
+        self,
+        form: TileForm,
+        sent: dict[str, Any] | None = None,
+        problem: TileProblem | None = None,
+    ) -> ConfigFlowResult:
+        """One of the two forms; with what was sent when that couldn't be saved."""
+        # The frontend shows an error only when all that its text names is there.
+        places = {"watch": self.config_entry.title, "tile": "", "line": ""}
         return self.async_show_form(
-            step_id=step_id,
-            data_schema=self._form.schema(user_input),
-            errors=errors,
-            description_placeholders=places,
+            step_id=form.STEP,
+            data_schema=form.schema(sent),
+            errors={problem.form_field: problem.key} if problem else {},
+            description_placeholders={**places, **(problem.places if problem else {})},
         )

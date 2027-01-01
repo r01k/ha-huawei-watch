@@ -12,9 +12,9 @@ from homeassistant.helpers.json import json_bytes
 from .devices import Device, Devices
 from .icons import EntityIcons, IconShapes
 from .styles import EntityStyle, HaStyle, Style
-from .tile_list import TileList
+from .tile_list import MAX_PAGES, PAGE_TILES, TileList
 
-MAX_ROWS = 41
+MAX_ROWS = MAX_PAGES * PAGE_TILES
 # The names in one question for shapes, and the bytes of an answer.
 MAX_SHAPES = 8
 SHAPE_BYTES = 6000

@@ -11,6 +11,7 @@ from homeassistant.core import Event, HomeAssistant, callback, valid_entity_id
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .api import async_register
@@ -22,7 +23,7 @@ from .watch import Watch
 type HuaweiWatchConfigEntry = ConfigEntry[Watch]
 
 DATA_SHAPES: HassKey[IconShapes] = HassKey(f"{DOMAIN}_shapes")
-# What links the lists of the pages in the dialog of the tiles.
+# What the dialog of the tiles needs beyond the forms of Home Assistant.
 PAGES_FILE = Path(__file__).parent / "pages.js"
 PAGES_URL = f"/{DOMAIN}/pages.js"
 
@@ -34,7 +35,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.async_add_executor_job(shapes.open)
     static = StaticPathConfig(PAGES_URL, str(PAGES_FILE), cache_headers=False)
     await hass.http.async_register_static_paths([static])
-    add_extra_js_url(hass, PAGES_URL)
+    # With the version, so that no browser goes on with the script of an older one.
+    version = (await async_get_integration(hass, DOMAIN)).version
+    add_extra_js_url(hass, f"{PAGES_URL}?{version}")
     return True
 
 
